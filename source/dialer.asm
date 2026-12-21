@@ -1,5 +1,8 @@
 ; Native dialer. Copied from RAM under I/O only while offline.
 ; Store the last address in the overlay image so redial survives a session.
+; Screen rows are zero-based. The bottom five rows stay visible during input.
+commandRow = 25-5
+promptTop  = commandRow-3
 Menu
     lda #6
     sta $d020
@@ -21,19 +24,20 @@ Redraw
 manualOnly
     ; BASIC or a downloaded program owns the directory's RAM.
     +StringOut reloadHint
-    +SetCursor 0,14
+    +SetCursor 0,commandRow+1
     +StringOut connectKey
 menuControls
-    +SetCursor 0,16
+    +SetCursor 0,commandRow+3
     bit columns
     bvs +
     +StringOut widthKey
     jmp ++
 +   +StringOut wideReload
 ++  +StringOut commonKeys
+    +SetCursor 0,promptTop
     +StringOut address
 menuStatus
-    +SetCursor 0,19
+    +SetCursor 0,promptTop+1
     lda uciCmd
     cmp #$c9
     bne noInterface
@@ -159,9 +163,9 @@ rememberAddress
     cli
     rts
 promptRow
-    +SetCursor 0,19
+    +SetCursor 0,promptTop
     +StringOut spaces
-    +SetCursor 0,19
+    +SetCursor 0,promptTop
     rts
 
 ; C64 upper/graphics keyboard. Accept shifted PETSCII letters too.
@@ -434,7 +438,8 @@ widthKey    !text $9f,"C",$05," COLUMNS "
 widthDigit  !text "40",0
 wideReload  !text $96,"RELOAD FOR 80",0
 commonKeys  !text $9f,"             STOP",$05," BASIC",13
-            !text $9f,"RETURN",$05," REDIAL   ",$9f,"C=+F1",$05," MENU / HANG UP",13,$9a,0
+            ; No carriage return on the last row: it would scroll the header.
+            !text $9f,"RETURN",$05," REDIAL   ",$9f,"C=+F1",$05," MENU / HANG UP",$9a,0
 ask         !text $9f,"IP OR HOST:PORT   (DEFAULT 6400)",13
             !text "E.G. 192.168.1.50:6400   STOP CANCELS",13,$05,"> ",0
 connecting  !text $9f,"CONNECTING TO",13,$05,0

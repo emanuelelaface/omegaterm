@@ -1,5 +1,8 @@
 ; Built-in BBS directory. Five 64-byte records per page, editable in RAM.
 ; This code must not run after BASIC or a download takes over $4d00-$7fff.
+; Center five two-line entries between the three-line header and footer.
+firstEntryRow = 3+(commandRow-3-10)/2
+entryRow     !byte 0
 entry        !byte 0
 field        !byte 0
 directoryPage     !byte 0
@@ -45,6 +48,22 @@ showField
     ldy $fc
     jmp STROUT
 
+; X = usable columns, Y = field offset. Allow two columns for the number
+; on a name line. The address uses the entire row, even for long hosts.
+centerField
+-   lda ($fb),y
+    beq +
+    dex
+    iny
+    bne -
++   txa
+centerRow
+    lsr
+    tay
+    ldx entryRow
+    clc
+    jmp PLOT
+
 renderDirectory
     ldx #5
 -   lda directoryPage
@@ -72,7 +91,23 @@ renderDirectory
     lda #0
     sta entry
 drawContact
+    lda entry
+    asl
+    clc
+    adc #firstEntryRow
+    sta entryRow
     jsr recordPtr
+    ldy #0
+    lda ($fb),y
+    beq centerEmpty
+    ldx #38
+    ldy #slotSize
+    jsr centerField
+    jmp drawNumber
+centerEmpty
+    lda #38-(emptyEnd-emptyText)
+    jsr centerRow
+drawNumber
     lda slotNo
     cmp matchNo
     bne +
@@ -96,26 +131,33 @@ drawContact
     bne +
     +StringOut emptySlot
     jmp endContact
-+   lda #36
++   lda #slotSize
     jsr showField
-    +StringOut indent
+    inc entryRow
+    lda #$05
+    jsr CHROUT
+    jsr recordPtr
+    ldx #40
+    ldy #0
+    jsr centerField
     jsr recordPtr
     lda #0
     jsr showField
 endContact
-    lda #13
-    jsr CHROUT
     inc entry
     lda entry
     cmp #5
-    bne drawContact
+    beq +
+    jmp drawContact
++   +SetCursor 0,commandRow
     +StringOut directoryKeys
     rts
 
 pageLabel !text $9a,"PAGE ",$05,0
-pageTotal !text $9a,"/32",13,0
-indent    !text 13,$05,"  ",0
-emptySlot !text $9b,"- EMPTY -",13,0
+pageTotal !text $9a,"/32",0
+emptySlot !byte $9b
+emptyText !text "- EMPTY -"
+emptyEnd  !byte 0
 directoryKeys
     !text $9f,"+/-",$05," PAGE    ",$9f,"SPACE",$05," GROUP  ",$9f,"P",$05," PERSONAL",13
     !text $9f,"1-5",$05," DIAL    ",$9f,"F1",$05," CONNECT   ",$9f,"F3",$05," EDIT (RAM)",13

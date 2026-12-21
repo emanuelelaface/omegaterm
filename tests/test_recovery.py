@@ -192,8 +192,8 @@ class Recovery(unittest.TestCase):
                 b.run('menuWait')
                 self.assertEqual(b.get('fault'),ord(message[1]))
                 if ROM:
-                    self.assertIn('UCI '+message,b.screen_lines()[19])
-                    self.assertIn('RETURN  RECONNECT',b.screen_lines()[20])
+                    self.assertIn('UCI '+message,b.screen_lines()[18])
+                    self.assertIn('RETURN  RECONNECT',b.screen_lines()[19])
                 self.assertEqual(b.cmdlog[-1],CLOSE)
                 b.keys.append(13)
                 b.run('TerminalLoop')
@@ -217,7 +217,7 @@ class LocalEscape(unittest.TestCase):
         self.assertEqual(b.tx, prev)
         if ROM:
             self.assertIn('OMEGATERM', b.screen_lines()[0])
-            self.assertIn('C=+F1', b.screen_lines()[17])
+            self.assertIn('C=+F1', b.screen_lines()[24])
         if closed:
             self.assertEqual(b.cmdlog[-1], CLOSE)
         b.cbm = b.f1 = b.stall = False

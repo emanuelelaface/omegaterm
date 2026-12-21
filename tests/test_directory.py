@@ -77,6 +77,45 @@ class TestDirectory(unittest.TestCase):
             self.assertEqual(b.cpu.sp,b.get('savedSP'))
         self.assertFalse(b.cmdlog)
 
+    @unittest.skipUnless(ROM, 'Screen layout needs the BASIC and KERNAL ROMs')
+    def test_centered_directory_on_every_page(self):
+        b=Bus().boot()
+        first=b.screen_lines()
+        def centered(text):
+            return (' '*((40-len(text))//2)+text).ljust(40)
+        for page in range(32):
+            with self.subTest(page=page+1):
+                screen=b.screen_lines()
+                self.assertEqual(screen[:2],first[:2])
+                self.assertIn(f'PAGE {page+1:02d}/32',screen[2])
+                self.assertEqual(screen[3:6],[' '*40]*3)
+                for slot in range(5):
+                    address,name=record(b,page*5+slot)
+                    title=f'{slot+1} '+(name.decode() or '- EMPTY -')
+                    row=6+slot*2
+                    self.assertEqual(screen[row],centered(title))
+                    self.assertEqual(screen[row+1],centered(address.decode()))
+                self.assertEqual(screen[16:20],[' '*40]*4)
+                self.assertEqual(screen[20:],first[20:])
+            press(b,b'+')
+        self.assertEqual(b.screen_lines(),first)
+
+    @unittest.skipUnless(ROM, 'Screen layout needs the BASIC and KERNAL ROMs')
+    def test_long_fields_and_prompts_clear_of_footer(self):
+        b=Bus().boot()
+        first=b.screen_lines()
+        address=b'A'*24+b'.TEST:65535'
+        name=b'B'*27
+        press(b,b'\x865'+address+b'\r'+name+b'\r')
+        edited=b.screen_lines()
+        self.assertEqual(edited[14],(' '*5+'5 '+name.decode()).ljust(40))
+        self.assertEqual(edited[15],(' '*2+address.decode()).ljust(40))
+        self.assertEqual(edited[20:],first[20:])
+        press(b,b'SNOTFOUND1234567\r')
+        self.assertEqual(b.screen_lines()[20:],first[20:])
+        press(b,b'\x85'+address+b'\x03')
+        self.assertEqual(b.screen_lines(),edited)
+
     def test_find_next_select_disconnect(self):
         b=Bus().boot()
         press(b,b'SCIB.DYNDNS.ORG\r')
@@ -99,7 +138,7 @@ class TestDirectory(unittest.TestCase):
         press(b,b'SNOMATCH999\r')
         self.assertEqual(b.get('directoryPage'),match//5)
         if ROM:
-            self.assertIn('NO MATCH',b.screen_lines()[19])
+            self.assertIn('NO MATCH',b.screen_lines()[17])
 
     def test_edit_last_slot_cancel_and_clear(self):
         b=Bus().boot()
@@ -151,7 +190,7 @@ class TestDirectory(unittest.TestCase):
         key(b,0x8c)
         b.run('menuWait')
         if ROM:
-            self.assertIn('RELOAD FOR 80',b.screen_lines()[16])
+            self.assertIn('RELOAD FOR 80',b.screen_lines()[23])
         press(b,b'SMICROTOWN\r')
         self.assertEqual(record(b,b.get('matchNo'))[1],b'MICROTOWN')
         self.assertEqual(b.ram[START:0x8000],DEFAULT)
@@ -170,7 +209,7 @@ class TestDirectory(unittest.TestCase):
         self.assertEqual(b.ram[start:0x8000],data)
         if ROM:
             self.assertIn('RELOAD OMEGATERM',b.screen_lines()[3])
-            self.assertEqual(b.screen_lines()[14].split(),['F1','CONNECT'])
+            self.assertEqual(b.screen_lines()[21].split(),['F1','CONNECT'])
         for k in (b'1',b'5',b'\x86',b'L',b'\x87',b'\x88',b'D',b'S',b'P'):
             press(b,k)
         self.assertFalse(b.file_calls)

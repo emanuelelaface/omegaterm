@@ -60,10 +60,10 @@ class TestWide(unittest.TestCase):
         b=Bus().boot()
         self.assertEqual(b.get('columns'),0)
         if ROM:
-            self.assertEqual(b.screen_lines()[16].split()[:3],['C','COLUMNS','40'])
+            self.assertEqual(b.screen_lines()[23].split()[:3],['C','COLUMNS','40'])
         toggle(b)
         if ROM:
-            self.assertEqual(b.screen_lines()[16].split()[:3],['C','COLUMNS','80'])
+            self.assertEqual(b.screen_lines()[23].split()[:3],['C','COLUMNS','80'])
         b.connect().feed(WHO+DIM,[0,1,1,2,1])
         self.assertEqual(b.tx,ID+WIDE)
         self.assertWide(b)
@@ -253,7 +253,7 @@ class TestWide(unittest.TestCase):
             self.assertEqual(b.cmdlog[-1],b'\x03\x09\x00')
             self.assertEqual(b.tx,b'')
             if ROM:
-                self.assertIn('COLUMNS 80',b.screen_lines()[16])
+                self.assertIn('COLUMNS 80',b.screen_lines()[23])
 
     def test_exit_with_logical_column_above_40(self):
         b=wide()
