@@ -1,0 +1,51 @@
+--- a/common/connection.py
++++ b/common/connection.py
+@@ -16,6 +16,7 @@
+ import errno
+ import string
+ from itertools import cycle
++from copy import copy
+ 
+ # Dictionary of client variant -> Encoder
+ clients = {'default':'PET64', 'SL':'PET64', 'SLU':'PET64', 'P4':'PET264', 'M1':'MSX1'}
+@@ -101,6 +102,14 @@
+             if tmp != None:
+                 self.encoder = tmp
+                 self.mode = tmp.name
++            # Negotiate before the parser and templates capture screen geometry.
++            # PET64 encoders are shared. Keep this setting local to the session.
++            if (self.mode == 'PET64' and t56kver >= 0.8
++                    and idstring.rstrip() in (b'OMEGATERM 1.0 UCI', b'RETROTERM 0.30 UCI')):
++                display = self.QueryClient(1)
++                if display and display.get('Text') == [80, 25]:
++                    self.encoder = copy(self.encoder)
++                    self.encoder.txt_geo = (80, 25)
+             # Reinit Terminal features
+             self.TermFt[0xb7] = None	# Maybe reinit the whole dictionary in the future?
+             if self.T56KCmd != None:
+--- a/common/turbo56k.py
++++ b/common/turbo56k.py
+@@ -118,9 +118,10 @@
+     else:
+         return chr(CMDON)+chr(SPEECH)
+ 
+-def set_CRSR(column, row, bin= False):
+-    if column > 39:
+-        column = 39
++def set_CRSR(column, row, bin=False, columns=40):
++    limit = 79 if columns == 80 else 39
++    if column > limit:
++        column = limit
+     if row > 24:
+         row = 24
+     if bin == True:
+@@ -343,7 +344,8 @@
+     
+     def setCRSR(self, x=0, y=0):
+         if self.conn.QueryFeature(SET_CRSR) < 0x80:
+-            return set_CRSR(x,y)
++            width = self.conn.encoder.txt_geo[0] if self.conn.mode == 'PET64' else 40
++            return set_CRSR(x, y, columns=width)
+         else:
+             if 'AT' in self.conn.encoder.tml_mono:
+                 return self.conn.encoder.tml_mono['AT'][0](x,y)

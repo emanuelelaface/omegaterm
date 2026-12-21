@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.venv/
+build/*.sym
+build/*.lst
+.DS_Store

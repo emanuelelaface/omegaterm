@@ -1,0 +1,196 @@
+# OmegaTerm 1.0
+
+**A Commodore 64 terminal for the Ultimate II+ by [emanuelelaface](https://github.com/emanuelelaface).**
+
+OmegaTerm uses the Ultimate’s native TCP stack through the Ultimate Command Interface (UCI). It supports PETSCII, Turbo56K 0.8, 40- and 80-column text, pictures, split screens, disk downloads and SID/PCM audio. SwiftLink emulation can stay off.
+
+[**D64 disk image**](build/omegaterm.d64) · [**Standalone PRG**](build/omegaterm.prg) · [**BBS directory**](directory/README.md) · [**MIT license**](LICENSE)
+
+## First connection
+
+1. Enable **Command Interface** on the Ultimate and confirm it has an IP address and working DNS.
+2. Run `omegaterm.prg` directly, or mount `omegaterm.d64` on drive 8 and use the BASIC commands below.
+3. Press **1** to call **Omega 64 BBS** on the first page, or **S** to find another board. To dial manually, press **F1**, type a host or IP address with an optional port, then press **RETURN**. The default port is 6400.
+4. If RetroBBS asks for BACKSPACE, press **INST/DEL** without SHIFT.
+5. Hold **Commodore+F1** to hang up and return to the menu, even during a stalled socket read. Press **RETURN** to redial.
+
+```basic
+LOAD"OMEGATERM",8,1
+RUN
+```
+
+Use a raw TCP port for PETSCII and Turbo56K. OmegaTerm treats `$FF` as a command marker. It does not negotiate Telnet, escape IAC bytes, render ANSI, or provide TLS encryption.
+
+## The phone book
+
+**160 editable slots** are arranged on 32 pages. Both downloads include the same [116 destinations](directory/boards.csv) from [C64 BBS List](https://www.c64bbslist.com/) and [SolidState](https://solidstate.com.ar/bbsstatus/). Separate groups keep RetroBBS, C64, other PETSCII systems, Amiga boards and reported connection issues easy to browse. An entry can be offline or require another terminal protocol. Check [sources and corrections](directory/README.md) for details.
+
+| Key | From the menu |
+|---|---|
+| **1–5** | Dial the matching numbered entry on this page |
+| **+ / −** or **cursor right / left** | Move one page, wrapping at either end |
+| **SPACE** | Jump to the next group |
+| **HOME** / **P** | Return to page 1 or jump to your personal pages |
+| **S** / **N** | Search names and addresses, then highlight the next match in yellow |
+| **F3**, then **1–5** | Replace the address and optionally change the name. An empty address clears the slot. RUN/STOP cancels editing |
+| **D** | Select drive 8–15 |
+| **F5** / **F7** | Save or load the complete phone book on the selected drive |
+| **L**, then **Y** | Import a legacy Retroterm UCI `RTU.BOOK` into the five slots on page 26 |
+| **C** | Toggle 40/80 columns before dialing |
+
+**Saving changes.** Mount a writable copy of the disk before pressing F5. It replaces the sequential file `OMEGA.BOOK`. Every fresh launch starts with the directory embedded in the PRG. Press F7 to restore your saved version. The F7 prompt asks before discarding unsaved edits. A malformed or incomplete file leaves the directory in memory intact. The optional **L** import changes page 26 in memory. Use F5 to save it to an OmegaTerm disk.
+
+**Memory downloads.** Save edits before requesting a large program. A Turbo56K memory transfer touching `$4D00–$BFFF` releases the directory before the program is written. The resident quick dialer then uses five legacy slots and `RTU.BOOK`. A transfer touching `$8000–$BFFF` also restores 40 columns. Exiting to BASIC releases both areas. Run or save the downloaded program before loading OmegaTerm again. `SYS 49152` alone restarts the resident quick dialer.
+
+## Select 40 or 80 columns
+
+Press **C** in the menu to change the width for the next connection. The menu and drive prompts stay in 40 columns. The width survives a hang-up and redial. A freshly loaded PRG starts at 40 columns.
+
+**40×25** uses the C64 character generator. Choose it for traditional PETSCII art, raw screen dumps and fixed 40-column menus. **80×25** uses the 4×8 bitmap font from the display preview. It supports mixed case, uppercase and compact graphics, reverse video, ink and background colors, editing, text windows and scrolling. Two adjacent cells share one pair of colors. Graphics glyphs are approximations at this size. Drawing and scrolling cost more C64 CPU time than in standard text mode. Both widths use the same native UCI socket.
+
+A server can request the actual dimensions with Turbo56K `$A4 01`. OmegaTerm respects the line breaks it receives. If a BBS formats everything for 40 columns, the lines can still end halfway across the display. The optional [RetroBBS 0.61 patch](retrobbs/README.md) enables 80-column wrapping and cursor positioning for compatible sessions. Operators of other BBSs can use the same dimensions query.
+
+Turbo56K pictures use their original memory addresses. The terminal switches back to its wide display on the text command. The split-screen routine can show a picture above the wide text area. During disk transfers the drive prompt uses standard text and the wide page restarts when the transfer ends.
+
+## Return to the menu from a stalled BBS
+
+**Hold the Commodore key and press F1.** Keep both keys down briefly. OmegaTerm stops the session, attempts to close the socket and returns to the main menu. Press **RETURN** to dial the same address again. Redial opens a new connection. The BBS may ask you to sign in again.
+
+The shortcut works during normal text, dialing, a stalled network command, transfers and audio playback. It is local to OmegaTerm. It also works while the BBS is silent or the C64 is waiting for the rest of a command. An interrupted download can leave a partial file. A drive operation already inside a KERNAL routine must return before OmegaTerm can check the keyboard.
+
+OmegaTerm rechecks temporary missing UCI flags and recognizes more empty-read formats. It keeps the connection open when it can identify the next byte of the stream. If data is genuinely missing, the menu shows a short diagnostic code so you can report the exact failure.
+
+## Address formats and redial
+
+| Enter in the F1 prompt | OmegaTerm connects to |
+|---|---|
+| `192.168.1.50` | 192.168.1.50 on the default port 6400 |
+| `192.168.1.50:6502` | 192.168.1.50 on port 6502 |
+| `BBS.EXAMPLE:6400` | The named host on port 6400 |
+| `ATD192.168.1.50:6400` | 192.168.1.50 on port 6400 |
+| `ATD BBS.EXAMPLE:6400` | The named host on port 6400 |
+
+OmegaTerm recognizes `ATD`, `ATDT` and `ATDP` in typed addresses, previously saved phone book entries and redial requests. It removes the dialing prefix on the C64 before opening the TCP socket. Include a space after the prefix when using a hostname. This preserves DNS names that begin with `ATD`.
+
+If you see **UCI ERROR 84 - HOST NOT FOUND**, press **F1** and try the numeric IPv4 address. Pressing **RETURN** at the menu repeats the last attempt.
+
+## During a connection
+
+| Key | Action |
+|---|---|
+| Commodore+F1 | Hang up and return to the menu |
+| F8 (SHIFT+F7) | Disconnect and return to the menu |
+| Commodore+M | Toggle typing sounds |
+| SHIFT+RETURN | Send a line feed |
+| RUN/STOP | Return to BASIC |
+| SPACE during PCM or SID | Request a playback stop |
+| + / − at a disk prompt | Select a drive |
+| Y / N at a disk prompt | Accept or decline the file |
+| Hold F7 during disk transfer | Cancel at the next block |
+
+### Leaving a session and running downloads
+
+When the host closes the TCP connection, press **RETURN** for the menu or **RUN/STOP** for BASIC. After receiving a BASIC program into RAM, press **RUN/STOP** and type `RUN`. For machine language programs, follow the BBS instructions. Run the program before receiving pictures or drawings that could overwrite it.
+
+## Verify the display over your LAN
+
+Run this on a computer on your LAN, substituting its local IP address.
+
+```sh
+python3 tools/bench_server.py --bind 192.168.1.50 --port 6400 --columns
+```
+
+Select 80 columns on the C64 and dial that computer. The test queries the width, sends a full ruler, places an X in the final column and checks the cursor after wrapping. The report stays visible until a key is pressed or two minutes elapse. Restart the test for another connection. The test works in both widths.
+
+## Test intermittent text disconnects on your LAN
+
+Run the following command on a computer on your LAN. Replace the sample IP with that computer's IPv4 address. Then use **F1** on the C64 to connect to the same IP on port 6400.
+
+```sh
+python3 tools/bench_server.py --bind 192.168.1.50 --port 6400 --text-test 300
+```
+
+Leave the keyboard idle. The server sends 300 short lines, varies the pause between them and checks the cursor position after each line. This takes roughly three minutes. The test exercises idle polling and scrolling without loading a bitmap or program. Each line shows its sequence number. If it stops, note the last line number on the computer and the exact message on the C64.
+
+The server prints its completed check count and closes the socket. In 80-column mode the close prompt replaces the text page. Press **RETURN** for the menu. To check the local shortcut separately, start another run and hold **C= + F1** during a pause. The server will report that the terminal closed the connection.
+
+## Measure transfer speed on your LAN
+
+The optional test server uses only the Python 3 standard library. Run it on a computer on your LAN. Replace the example address with **that computer's IPv4 address**.
+
+```sh
+python3 tools/bench_server.py --bind 192.168.1.50 --port 6400 --blocks 16
+```
+
+On the C64, press **F1**, enter the matching address and port, then press **RETURN**. Allow the computer to accept the TCP connection from the C64's network. The server handles one connection and exits. With no `--bind` option it listens only on localhost.
+
+**The test overwrites 8,000 bytes of C64 memory starting at `$2000`.** Save any program or picture you need from that area first.
+
+The server checks the terminal ID, Turbo56K version, connection type and support for command `$82`. By default, it sends 16 blocks of 8,000 bytes. Each block contains all 256 possible byte values. The timer stops when the terminal answers a query after the last block. Both screens show the payload speed in **bytes/s**.
+
+The measurement includes TCP delivery, protocol processing and the final reply. It excludes text scrolling and disk writes. The server does not read the C64's RAM back for verification.
+
+Native UCI bypasses the 38,400-baud SwiftLink limit. Actual throughput depends on the CPU, firmware, network, server and content. Throughput on a physical Ultimate II+ remains unmeasured.
+
+## Troubleshooting
+
+| Message or symptom | What to check |
+|---|---|
+| RELOAD FOR 80 | Reload the PRG after leaving BASIC or completing a large RAM download |
+| ENABLE COMMAND INTERFACE ON ULTIMATE | Enable UCI and check for address conflicts. Reading `$DF1D` should return `$C9` |
+| INVALID HOST OR PORT | Check the spelling and use a decimal port from 1 to 65535. Leave out the colon if you want the default port |
+| UCI ERROR 84 - HOST NOT FOUND | Name resolution failed. Press F1 and try an IPv4 address |
+| UCI ERROR 11 | Check the address, port and reachability of the BBS |
+| UCI ERROR 02 | A read reported an invalid or disconnected socket. Reconnect |
+| UCI TIMEOUT OR INCOMPLETE DATA | Check the network and firmware. A blocking operation with no progress for about 16 seconds ends the session |
+| UCI R5 - TRUNCATED DATA | The cartridge delivered fewer bytes than the count announced. Record the code and press RETURN to reconnect |
+| SKIPPED BAD BLOCK - M | A memory transfer targeted a protected area. A red border warns that the block was skipped. Do not run that download |
+| SKIPPED BAD BLOCK - S | An invalid SID frame or register table was rejected |
+| SKIPPED BAD BLOCK - D | A disk block exceeded 256 bytes. The local file may be incomplete |
+| DISK ERROR OR INVALID PHONE BOOK | Check the drive number, disk, write protection and `OMEGA.BOOK` file |
+| Garbled screen just after connecting | Check that the BBS port accepts raw TCP with PETSCII and Turbo56K |
+| Delay on the first keystroke | Some firmware versions take tens of milliseconds to finish an empty read |
+
+### Reading a UCI diagnostic
+
+If an error recurs, note the **complete message**, the firmware and FPGA versions, and whether you were typing, waiting or receiving data. The letter identifies the operation. **O** means open, **R** means read and **W** means write. The number identifies the failed check.
+
+| Code | Meaning |
+|---|---|
+| 1 | Unexpected UCI state |
+| 2 | Missing status digits |
+| 3 | Missing reply header or socket handle |
+| 4 | Inconsistent byte count |
+| 5 | Incomplete payload |
+| 6 | Extra data or an overlong status |
+
+These codes are generated by OmegaTerm. Messages beginning with **UCI ERROR** followed by two digits come from the cartridge. **RETURN** redials the last address. Use **F1** to change it.
+
+## Build and test
+
+The ready-to-run files are in `build/`. To rebuild the PRG, use Python 3.10+, ACME 0.97 and GNU Make from the directory containing this README.
+
+```sh
+make clean
+make ultimate-native
+```
+
+To rebuild the D64 or run tests, use Python 3.10 or later in a virtual environment. **Keep a separate copy of disks containing your own files.** The `make disk` command replaces the distribution image in `build/`.
+
+```sh
+python3 -m pip install -r requirements-dev.txt
+make disk
+make test
+```
+
+The tests run the assembled PRG on a 6502 emulated by py65. For the full suite, set `C64_ROM_DIR` to a directory with your own `basic-901226-01.bin` and `kernal-901227-03.bin`. The ROMs are excluded from this release. Without them the tests use simulated KERNAL calls and skip the ROM-dependent menu, keyboard and raster checks.
+
+The test suite includes a TCP connection over localhost. Its models cover the UCI, IEC, CIA and VIC-II features used in the tests. Physical disk access, cartridge firmware behavior, audiovisual timing and a full RetroBBS session still need hardware verification.
+
+See the [implementation notes](docs/implementation.md) and [Turbo56K protocol reference](docs/turbo56k.md).
+
+## Credits and license
+
+OmegaTerm is maintained by [emanuelelaface](https://github.com/emanuelelaface). It is based on [Retroterm](https://github.com/retrocomputacion/retroterm) by Jorge Castillo and Pablo Roldán. The upstream revision used for this port is `0d5479b28126868fcc5ac716855790625d7c2b38`. The [MIT license](LICENSE) preserves their copyright notice and accompanies the PRG.
+
+The Ultimate Command Interface specifications and the UltimateTerm example in `ultimateii-dos-lib` by Scott Hutter and Francesco Sblendorio informed the native transport. The C64 client is written in 6502 assembly. Thanks to Microtown BBS and SolidState for the [public directory sources](directory/README.md).
