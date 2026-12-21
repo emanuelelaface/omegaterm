@@ -5,7 +5,6 @@ columns     !byte 0
 savedSP     !byte 0
 reason      !byte 0
 lastCode    !text "00",0
-bookDrive   !byte 0
 downloadOn  !byte 0
 MainPrg
     tsx
@@ -78,7 +77,7 @@ ExitPrg
     ; BASIC is free to reuse the entire wide display and executable area.
     lda #$40
     sta columns
-    sta bookReleased
+    sta directoryReleased
     lda $2d
     sta $31
     sta $2f

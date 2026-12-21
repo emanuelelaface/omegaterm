@@ -43,10 +43,8 @@
 	SETNAM 	= $FFBD
 	OPEN	= $FFC0
 	CLOSE	= $FFC3
-	CHKIN	= $FFC6
 	CHKOUT	= $FFC9
 	CLRCHN	= $FFCC
-	CHRIN	= $FFCF
 	CHROUT	= $FFD2
 	PLOT	= $FFF0
 	SIDREGS = $02A7
@@ -67,8 +65,7 @@ netPtr = $f7   ; UCI copy pointer. Never use $fb-$fe (download CRC and length).
 srcPtr = $f9
 directoryBase = $4d00
 catalog = $5800
-bookReleased = $c00c   ; resident workspace, initially zero
+directoryReleased = $c00c   ; resident workspace, initially zero
 slotSize = 36
-bookSize = 5*slotSize
 !if rxBase+packetSize > $fffa { !error "RX overlaps interrupt vectors" }
 !if pcmRing+$800 > rxBase { !error "PCM overlaps RX" }

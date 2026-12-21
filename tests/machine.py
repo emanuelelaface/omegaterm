@@ -70,7 +70,7 @@ class Bus:
         self.samples, self.sid = [], []
         self.disk = bytearray()
         self.output = 0
-        self.diskread = deque()
+        self.file_calls = []
         self.keys = deque()
         self.fakeDrive = False
         self.keypress = False
@@ -214,6 +214,8 @@ class Bus:
 
     def kernal(self, pc):
         c, r = self.cpu, self.ram
+        if pc in (0xffba,0xffbd,0xffc0,0xffc3,0xffc6,0xffc9,0xffcc,0xffcf):
+            self.file_calls.append(pc)
         if pc in (0xffb1, 0xff93, 0xffae):
             r[0x90] = 0 if self.fakeDrive and r[LABEL['probeDev']] == 8 else 128
         elif pc == 0xffba:
@@ -223,10 +225,6 @@ class Bus:
         elif pc == 0xffc0:
             r[0x90] = 0
             c.p &= ~1
-        elif pc == 0xffc6:
-            c.p &= ~1
-            if c.x == 15:
-                self.diskread = deque(b'00')
         elif pc == 0xffc9:
             self.output = c.x
             c.p = (c.p | 2) & ~1
@@ -234,10 +232,6 @@ class Bus:
             self.output = 0
         elif pc == 0xffd2 and self.output:
             self.disk.append(c.a)
-        elif pc == 0xffcf:
-            c.a = self.diskread.popleft()
-            r[0x90] = 0 if self.diskread else 64
-            c.FlagsNZ(c.a)
         elif pc == 0xffb7:
             c.a = r[0x90]
             c.FlagsNZ(c.a)

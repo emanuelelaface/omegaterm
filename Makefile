@@ -4,10 +4,12 @@ PRG := build/omegaterm.prg
 .PHONY: all ultimate-native test clean
 all ultimate-native: $(PRG)
 
-build/OMEGA.BOOK: directory/boards.csv tools/book.py
-	$(PYTHON) tools/book.py
+.INTERMEDIATE: build/catalog.inc
+build/catalog.inc: directory/boards.csv tools/catalog.py
+	mkdir -p build
+	$(PYTHON) tools/catalog.py > $@
 
-$(PRG): $(wildcard source/*.asm) Makefile LICENSE build/OMEGA.BOOK
+$(PRG): $(wildcard source/*.asm) Makefile LICENSE build/catalog.inc
 	mkdir -p build
 	$(ACME) -f cbm -I source -l build/omegaterm.sym -r build/omegaterm.lst -o $@ source/omegaterm.asm
 
@@ -20,7 +22,7 @@ test: build/omegaterm.sym
 	$(PYTHON) -m unittest discover -s tests -v
 
 clean:
-	rm -f build/OMEGA.BOOK build/omegaterm.prg build/omegaterm.sym build/omegaterm.lst
+	rm -f build/catalog.inc build/omegaterm.prg build/omegaterm.sym build/omegaterm.lst
 
 .PHONY: disk
 disk: $(PRG)

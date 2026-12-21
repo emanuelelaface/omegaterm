@@ -2,7 +2,6 @@
 import binascii
 import random
 import unittest
-from collections import deque
 from machine import Bus, LABEL, PRG, ROM, word, u16
 
 ID = b'RTOMEGATERM 1.0 UCI   \x00\x08'
@@ -28,6 +27,7 @@ class TestUCI(unittest.TestCase):
         self.assertEqual(b.ram[0xc000], 0x4c)
         self.assertEqual(b.ram[0x801:0x803], bytes(2))
         self.assertEqual(b.mem('DRIVES',8), b'\xff'*8)
+        self.assertEqual(b.file_calls, [])
         self.assertEqual(b.cmdlog, [])
         self.assertLessEqual(LABEL['ENDOFCODE'], 0xd000)
         self.assertLessEqual(LABEL['ENDSHADOW'],0xe000)
@@ -44,8 +44,9 @@ class TestUCI(unittest.TestCase):
         self.assertEqual(menu[2].split(), ['RETROBBS','PAGE','01/32'])
         self.assertEqual(menu[3].rstrip(), '1 OMEGA 64 BBS')
         self.assertEqual(menu[4].strip(), 'OMEGABBS.SCUMM.IT:6400')
-        self.assertEqual(menu[14].split(), ['1-5','DIAL','F1','CONNECT','F3','EDIT'])
-        self.assertEqual(menu[15].split(), ['F5','SAVE','F7','LOAD','D','DRIVE','8'])
+        self.assertEqual(menu[14].split(), ['1-5','DIAL','F1','CONNECT','F3','EDIT','(RAM)'])
+        self.assertEqual(menu[15].split(), ['S','FIND','N','NEXT','HOME','TOP'])
+        self.assertEqual(menu[16].split(), ['C','COLUMNS','40','STOP','BASIC'])
         self.assertEqual(menu[17].split(), ['RETURN','REDIAL','C=+F1','MENU','/','HANG','UP'])
         b.keys.append(0x85)
         b.run('nextKey')
@@ -91,7 +92,7 @@ class TestUCI(unittest.TestCase):
                 b.run('TerminalLoop')
                 self.assertEqual(b.cmdlog[-1], expected)
 
-    def test_atd_dns_and_phonebook(self):
+    def test_atd_dns_and_directory(self):
         b=Bus().boot()
         b.keys.extend(b'\x861ATD BBS.EXAMPLE:6401\rEXAMPLE\r')
         b.run('edit')
@@ -102,16 +103,6 @@ class TestUCI(unittest.TestCase):
         self.assertEqual(b.cmdlog[0], b'\x03\x07'+word(6401)+b'bbs.example\0')
         b=Bus().boot().connect(b'ATD1.EXAMPLE.NET:23')
         self.assertEqual(b.cmdlog[0], b'\x03\x07'+word(23)+b'atd1.example.net\0')
-
-    def test_atd_old_book(self):
-        b=Bus().boot()
-        b.diskread=deque(b'ATD192.0.2.50:6502'.ljust(180,b'\0'))
-        b.keys.extend(b'LY')
-        b.run('loadLegacy')
-        b.run('menuWait')
-        b.keys.append(49)
-        b.run('TerminalLoop')
-        self.assertEqual(b.cmdlog[0], b'\x03\x07'+word(6502)+b'192.0.2.50\0')
 
     def test_id_and_negotiation(self):
         b = fixture()
@@ -261,21 +252,12 @@ class TestUCI(unittest.TestCase):
                 self.assertEqual(b.get('connected'),0)
                 self.assertEqual(b.ram[1]&7,7)
 
-    def test_directory_and_disk(self):
+    def test_edit_and_dial_without_disk(self):
         b=Bus().boot()
         b.keys.extend(b'\x862LOCALHOST:12345\rLOCAL TCP\r')
         b.run('edit')
         b.run('menuWait')
-        b.keys.append(0x87)
-        b.run('saveBook')
-        b.run('menuWait')
-        self.assertEqual(len(b.disk),10240)
-        b.diskread=deque(b.disk)
-        b.ram[0x5800:0x8000]=bytes(10240)
-        b.keys.append(0x88)
-        b.run('loadBook')
-        b.run('menuWait')
-        self.assertEqual(b.mem('catalog',10240), b.disk)
+        self.assertEqual(b.file_calls, [])
         b.keys.append(50)
         b.run('TerminalLoop')
         self.assertEqual(b.cmdlog[0], b'\x03\x07'+word(12345)+b'localhost\0')
@@ -284,6 +266,7 @@ class TestUCI(unittest.TestCase):
         b = fixture(True)
         b.rx.extend(b'\xff\x86\xf0ABC\0')
         b.run('ConfirmDownload')
+        self.assertEqual(b.mem('_drives',8), bytes([8]+[255]*7))
         b.ram[0xc5] = 0x19
         data = bytes(range(256))
         bad = bytearray(diskblock(data))

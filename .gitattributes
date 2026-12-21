@@ -1,6 +1,5 @@
 * text=auto eol=lf
 *.d64 binary
 *.prg binary
-*.BOOK binary
 *.png binary
 *.patch -whitespace

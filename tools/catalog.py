@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a C64 phone book from a small, auditable offline CSV."""
+"""Validate the offline CSV and generate an ACME include for the embedded directory."""
 import csv
 from pathlib import Path
 import re
@@ -36,7 +36,6 @@ def build(source=ROOT/'directory'/'boards.csv'):
     return bytes(data)
 
 if __name__ == '__main__':
-    data=build()
-    (ROOT/'build').mkdir(exist_ok=True)
-    (ROOT/'build'/'OMEGA.BOOK').write_bytes(data)
-    print(f'{sum(bool(c) for c in data[::SIZE])} entries, {SLOTS} slots, {len(data)} bytes')
+    data = build()
+    for pos in range(0, len(data), SIZE):
+        print('!hex', data[pos:pos+SIZE].hex())

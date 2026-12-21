@@ -19,10 +19,10 @@ Thanks to Microtown BBS for maintaining the [Commodore 64 BBS List](https://www.
 - Atlantis and Surf Shop share one host and port. Both names appear in one searchable record. Surf Shop II has its own port.
 - The [Crazy Terminal listing](https://www.commodorebbs.com/board/crazy-terminal) supplies the missing port 6411. For [Retrograde II](https://www.telnetbbsguide.com/bbs/retrograde-ii-bbs/) the host is `cib.dyndns.org`. For [LV-426](https://bbs.amessyroom.fyi/bbs-directory/553/lv-426) the host is `lv426bbs.hopto.org`. These correct two apparent spelling errors in the source.
 - One unnamed Amiga entry is identified by its hostname. Four rows in the problem tab have no address. BBS DreanC64 is available through SolidState. Land of Confusion, Remote CPU and System One had no usable address in either supplied list.
-- Some entries need ASCII, ANSI or Telnet negotiation. OmegaTerm sends raw PETSCII and Turbo56K. Inclusion in the phone book does not establish protocol compatibility.
+- Some entries need ASCII, ANSI or Telnet negotiation. OmegaTerm sends raw PETSCII and Turbo56K. Inclusion in the directory does not establish protocol compatibility.
 
 ## Maintain the snapshot
 
-Edit [boards.csv](boards.csv) and run `make disk`. Each row contains a group, a display name of up to 27 characters, and a host with a decimal port. The complete address can use up to 35 characters. For a reproducible build, the disk generator reads the local CSV without downloading anything. Group sizes are defined in [tools/book.py](../tools/book.py) and [source/directory.asm](../source/directory.asm).
+Edit [boards.csv](boards.csv) and run `make disk`. Each row contains a group, a display name of up to 27 characters, and a host with a decimal port. The complete address can use up to 35 characters. For a reproducible build, the disk generator reads the local CSV without downloading anything. Group sizes are defined in [tools/catalog.py](../tools/catalog.py) and [source/directory.asm](../source/directory.asm).
 
-`OMEGA.BOOK` is a 10,240-byte sequential file with 160 fixed 64-byte records. The address uses 36 bytes and the name uses the next 28. Both fields are uppercase, zero-terminated and padded with zeros. An unused record is all zeros. The PRG embeds the same bytes. It starts with those defaults each time it is loaded. Press **F7** after launch to restore a saved copy from the selected drive.
+The PRG embeds 160 fixed 64-byte records. The address uses 36 bytes and the name uses the next 28. Both fields are uppercase, zero-terminated and padded with zeros. An unused record is all zeros. The disk image contains only the same PRG. On the C64, F3 edits the copy in RAM for the current run.

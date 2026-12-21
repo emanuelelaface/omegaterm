@@ -104,9 +104,8 @@ menuImage
 !src "dialer.asm"
 }
 menuImageEnd
-; Mirrors survive overlay switches, including a download to disk.
-bookSaved    !fill bookSize,0
-lastSaved    !fill slotSize,0
+; A redial updates this field directly in the saved menu image.
+lastSaved = menuImage+(address-Menu)
 ENDSHADOW
 !if ENDSHADOW > $e000 { !error "D000 overlay area overflow" }
 }
@@ -154,8 +153,8 @@ _WIDEEND_
 directoryEnd
 !if * > catalog { !error "Directory code overlaps records" }
 !fill catalog-*,0
-!bin "build/OMEGA.BOOK"
-!if * != $8000 { !error "Wrong phone book length" }
+!src "build/catalog.inc"
+!if * != $8000 { !error "Wrong embedded directory length" }
 ; Keep the original copyright and MIT grant with the standalone binary.
 !bin "LICENSE"
 !if * > $a000 { !error "Loader image exceeds BASIC space" }

@@ -3,4 +3,5 @@ __pycache__/
 .venv/
 build/*.sym
 build/*.lst
+build/catalog.inc
 .DS_Store

@@ -2,7 +2,7 @@
 
 ## From the dialer to the socket
 
-The C64 accepts a hostname or IPv4 address with an optional decimal port. The dialer in `source/dialer.asm` trims spaces, recognizes the legacy dialing prefixes and builds a lowercase, NUL-terminated ASCII hostname. The port defaults to 6400. Redial stores the cleaned address. The legacy import reads five 36-byte addresses.
+The C64 accepts a hostname or IPv4 address with an optional decimal port. The dialer in `source/dialer.asm` trims spaces, recognizes optional ATD, ATDT and ATDP prefixes and builds a lowercase, NUL-terminated ASCII hostname. The port defaults to 6400. Redial stores the cleaned address.
 
 For example, `ATD192.168.1.50:6400` and `192.168.1.50:6400` both produce the command bytes `03 07 00 19` followed by the ASCII string `192.168.1.50` and a zero byte. When the prefix precedes a DNS name, it needs a separating space. This keeps names such as `ATD-BBS.EXAMPLE` intact.
 
@@ -39,9 +39,9 @@ Writes preserve embedded zero bytes. A partial write resumes at the first unsent
 
 `source/directory.asm` draws the menu in standard C64 text. Each group starts on a page boundary. An index is five times the zero-based page plus the zero-based key position. Every record spans 64 bytes. See the [directory format](../directory/README.md). Search scans the two zero-terminated fields with wraparound. Only a dial key or an explicit connect or redial operation opens a socket.
 
-The assembler embeds the validated CSV data in the PRG. F5 saves the current copy to a sequential file. F7 stages the first 2,048 bytes at `$8800–$8FFF` and the rest in RAM under BASIC at `$A000–$BFFF`. These areas are unused while the dialer is active. The loader checks the exact file length, allowed bytes, terminators and dial syntax before committing. The program overwrites neither a received BASIC program nor a partially loaded directory on a validation error.
+`tools/catalog.py` validates the CSV and generates a temporary assembly include. ACME embeds the records at `$5800–$7FFF` in the standalone PRG. `tools/disk.py` writes this PRG as the only file on the D64 and verifies its contents. Directory operations never open a file. Edits affect only RAM and survive disconnects.
 
-Before any valid memory block intersects `$4D00–$BFFF`, the resident code sets `bookReleased`. This disables all entry points into the optional extension, including on return to the menu. The low-RAM dialer and five legacy slots remain backed by RAM under I/O. Reload the PRG to restore the complete directory. Returning to BASIC applies the same guard.
+Before a valid memory block overwrites any part of `$4D00–$7FFF`, the resident code sets `directoryReleased`. After that, the menu bypasses all directory code. Manual connection and redial remain available. The last address lives inside the menu image under I/O. A transfer confined to the wide display area leaves the directory available. Returning to BASIC releases both areas. Reloading the PRG restores them.
 
 ## Local escape and recovery
 
@@ -97,7 +97,7 @@ The C64 identifier lets RetroBBS select PET64. The terminal accepts the speech o
 | `$1000–$1FFF` | Workspace for OmegaTerm's graphics fill routine during a session |
 | `$2000–$3FFF` | Bitmap |
 | `$4D00–$57FF` | Optional directory code and input workspace |
-| `$5800–$7FFF` | 160 active phone book records |
+| `$5800–$7FFF` | 160 directory records |
 | `$8000–$83FF` | Wide mixed-case font |
 | `$8400–$87E7` | Wide screen attributes, one byte per adjacent pair |
 | `$8800–$8FCF` | Wide character codes, 80 per row |
@@ -105,21 +105,21 @@ The C64 identifier lets RetroBBS select PET64. The terminal accepts the speech o
 | `$9400–$9FFF` | Optional renderer and display command handlers |
 | `$A000–$BF3F` | Wide bitmap under BASIC ROM |
 | `$C000–$CFFF` | Entry point at SYS 49152, session management, parser, transport and text |
-| RAM under `$D000–$DFFF` | Overlay images, legacy slots and last address |
+| RAM under `$D000–$DFFF` | Overlay images and last address |
 | `$E000–$F3FF` | Audio, graphics, block transfers and support routines |
 | `$F400–$FBFF` | PCM queue or temporary backup of low RAM while the menu or disk overlay is active |
-| `$FC00–$FF7B` | Receive buffer. The offline menu can borrow part of it for backup |
+| `$FC00–$FF7B` | Receive buffer |
 | `$FFFA–$FFFF` | Interrupt vectors in RAM |
 
 `build/omegaterm.sym` lists the actual addresses for this build. Assembly-time checks prevent sections, buffers and vectors from overlapping.
 
 ## Verification
 
-`tests/machine.py` models the cartridge and C64 memory. `tests/test_uci.py` runs the assembled loader, checks the English menu and error 84 prompt, exercises the phone book and redial logic, and tests both short and coalesced reads. It covers keyboard input, query responses, graphics, transfers up to 40,000 bytes, CRC retries, PCM, SID and error recovery. `tests/test_recovery.py` injects gaps in the availability flags, multipart replies, alternative empty replies, malformed blocks, write stalls and a non-responsive command interface. It checks the shortcut during dialing, text, incomplete parameters, disk I/O, audio and stalled operations. `tests/test_tcp.py` connects the same machine code to the benchmark server over local TCP and checks text cursor replies, bitmap contents and the on-screen report.
+`tests/machine.py` models the cartridge and C64 memory. `tests/test_uci.py` runs the assembled loader, checks the English menu and error 84 prompt, exercises the directory and redial logic, and tests both short and coalesced reads. It covers keyboard input, query responses, graphics, transfers up to 40,000 bytes, CRC retries, PCM, SID and error recovery. `tests/test_recovery.py` injects gaps in the availability flags, multipart replies, alternative empty replies, malformed blocks, write stalls and a non-responsive command interface. It checks the shortcut during dialing, text, incomplete parameters, disk I/O, audio and stalled operations. `tests/test_tcp.py` connects the same machine code to the benchmark server over local TCP and checks text cursor replies, bitmap contents and the on-screen report.
 
 `tests/test_wide.py` checks mode selection and redial, edge wrapping, cursor visibility, character sets, editing, windows, bidirectional scrolling, a one-row window, mixed graphics and text, disk and audio return, memory reuse and local escape. It reconstructs the expected bitmap from the character codes and tests all 8,000 bytes. The TCP tests drive the width diagnostic in both modes and verify a 16,000-byte picture transfer while wide text remains on screen.
 
-`tests/test_directory.py` compares the disk files with the actual PRG and CSV, runs every populated record through the 6510 address parser and checks paging, search, cancellation, all 160 slots on disk, failed loads and the quick-dial fallback. The test bus rejects accesses to common SwiftLink addresses. It models only the hardware behavior the suite uses. It omits electrical bus behavior, exact VIC-II bus contention and the cartridge's actual firmware. Raster splits, PAL/NTSC timing, disk I/O, audio and live RetroBBS interaction still need physical testing. The original intermittent disconnect on Ultimate II+ firmware 3.15 (125) has no confirmed hardware diagnosis.
+`tests/test_directory.py` checks the single PRG on the disk against the standalone build and its embedded directory against the CSV. It feeds every populated record to the 6510 address parser and checks paging, search, temporary edits, file access and safe reuse of directory memory. The test bus rejects accesses to common SwiftLink addresses. It models only the hardware behavior the suite uses. It omits electrical bus behavior, exact VIC-II bus contention and the cartridge's actual firmware. Raster splits, PAL/NTSC timing, disk I/O, audio and live RetroBBS interaction still need physical testing. The original intermittent disconnect on Ultimate II+ firmware 3.15 (125) has no confirmed hardware diagnosis.
 
 For a first hardware check, run the [text stability test](../README.md#test-intermittent-text-disconnects-on-your-lan) and the [LAN speed test](../README.md#measure-transfer-speed-on-your-lan). Then connect to RetroBBS, verify PET64 identification, display a multicolor picture, transfer a file and try audio playback. If a problem occurs, record the hardware model, firmware version, video standard, operation and exact UCI message.
 

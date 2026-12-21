@@ -113,31 +113,25 @@ pickNative
     sta CallCmd+2
     rts
 
-; The normal 40-column build still accepts the whole $0400..$bfff range.
-; Retire the optional code BEFORE the first write to any part of bank 2.
+; Retire only the regions that a validated, nonempty block will overwrite.
+; Color RAM is above both regions. blockEnd points past the last byte.
 reserveBlock
     lda BLOCKPTR+1
     cmp #$c0
     bcs +
-    ; blockEnd is exclusive. A write touching the directory, its
-    ; executable code or either staging area retires the extension.
+    cmp #$80
+    bcs releaseWide
     lda blockEnd
     cmp #1
     lda blockEnd+1
-    sbc #0
+    sbc #0                  ; A = high byte of blockEnd - 1
     cmp #>directoryBase
     bcc +
-    lda #1
-    sta bookReleased
-    lda blockEnd
-    bne checkEnd
-    lda blockEnd+1
-    cmp #$81
-    bcc +
-checkEnd
-    lda blockEnd+1
+    ldx #1
+    stx directoryReleased
     cmp #$80
     bcc +
+releaseWide
     bit columns
     bpl retire
     jsr wideRetire

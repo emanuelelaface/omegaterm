@@ -4,7 +4,7 @@
 
 OmegaTerm uses the Ultimate’s native TCP stack through the Ultimate Command Interface (UCI). It supports PETSCII, Turbo56K 0.8, 40- and 80-column text, pictures, split screens, disk downloads and SID/PCM audio. SwiftLink emulation can stay off.
 
-[**D64 disk image**](build/omegaterm.d64) · [**Standalone PRG**](build/omegaterm.prg) · [**BBS directory**](directory/README.md) · [**MIT license**](LICENSE)
+[**Standalone PRG**](build/omegaterm.prg) · [**D64 disk image**](build/omegaterm.d64) · [**BBS directory**](directory/README.md) · [**MIT license**](LICENSE)
 
 ## First connection
 
@@ -21,9 +21,11 @@ RUN
 
 Use a raw TCP port for PETSCII and Turbo56K. OmegaTerm treats `$FF` as a command marker. It does not negotiate Telnet, escape IAC bytes, render ANSI, or provide TLS encryption.
 
-## The phone book
+## Built-in BBS directory
 
-**160 editable slots** are arranged on 32 pages. Both downloads include the same [116 destinations](directory/boards.csv) from [C64 BBS List](https://www.c64bbslist.com/) and [SolidState](https://solidstate.com.ar/bbsstatus/). Separate groups keep RetroBBS, C64, other PETSCII systems, Amiga boards and reported connection issues easy to browse. An entry can be offline or require another terminal protocol. Check [sources and corrections](directory/README.md) for details.
+The standalone PRG includes the entire directory. The D64 contains one file, `OMEGATERM`, identical to the standalone PRG. You can browse and dial immediately after loading either version.
+
+The 32 pages hold **160 slots** with [116 preloaded destinations](directory/boards.csv) from [C64 BBS List](https://www.c64bbslist.com/) and [SolidState](https://solidstate.com.ar/bbsstatus/). Separate groups keep RetroBBS, C64, other PETSCII systems, Amiga boards and reported connection issues easy to browse. An entry can be offline or require another terminal protocol. Check [sources and corrections](directory/README.md) for details.
 
 | Key | From the menu |
 |---|---|
@@ -33,14 +35,11 @@ Use a raw TCP port for PETSCII and Turbo56K. OmegaTerm treats `$FF` as a command
 | **HOME** / **P** | Return to page 1 or jump to your personal pages |
 | **S** / **N** | Search names and addresses, then highlight the next match in yellow |
 | **F3**, then **1–5** | Replace the address and optionally change the name. An empty address clears the slot. RUN/STOP cancels editing |
-| **D** | Select drive 8–15 |
-| **F5** / **F7** | Save or load the complete phone book on the selected drive |
-| **L**, then **Y** | Import a legacy Retroterm UCI `RTU.BOOK` into the five slots on page 26 |
 | **C** | Toggle 40/80 columns before dialing |
 
-**Saving changes.** Mount a writable copy of the disk before pressing F5. It replaces the sequential file `OMEGA.BOOK`. Every fresh launch starts with the directory embedded in the PRG. Press F7 to restore your saved version. The F7 prompt asks before discarding unsaved edits. A malformed or incomplete file leaves the directory in memory intact. The optional **L** import changes page 26 in memory. Use F5 to save it to an OmegaTerm disk.
+**F3 edits are temporary.** They stay in RAM between calls. Reloading OmegaTerm restores the built-in entries. To customize the defaults, edit the [directory CSV](directory/boards.csv) and [rebuild](#build-and-test).
 
-**Memory downloads.** Save edits before requesting a large program. A Turbo56K memory transfer touching `$4D00–$BFFF` releases the directory before the program is written. The resident quick dialer then uses five legacy slots and `RTU.BOOK`. A transfer touching `$8000–$BFFF` also restores 40 columns. Exiting to BASIC releases both areas. Run or save the downloaded program before loading OmegaTerm again. `SYS 49152` alone restarts the resident quick dialer.
+**Memory downloads.** A Turbo56K transfer touching `$4D00–$7FFF` releases the directory so the downloaded program can use that RAM. F1 and RETURN still let you connect and redial. A transfer touching `$8000–$BFFF` releases the 80-column display. Exiting to BASIC releases both areas. Run or save the downloaded program before loading OmegaTerm again. `SYS 49152` alone restarts the manual dialer.
 
 ## Select 40 or 80 columns
 
@@ -70,7 +69,7 @@ OmegaTerm rechecks temporary missing UCI flags and recognizes more empty-read fo
 | `ATD192.168.1.50:6400` | 192.168.1.50 on port 6400 |
 | `ATD BBS.EXAMPLE:6400` | The named host on port 6400 |
 
-OmegaTerm recognizes `ATD`, `ATDT` and `ATDP` in typed addresses, previously saved phone book entries and redial requests. It removes the dialing prefix on the C64 before opening the TCP socket. Include a space after the prefix when using a hostname. This preserves DNS names that begin with `ATD`.
+OmegaTerm recognizes `ATD`, `ATDT` and `ATDP` in typed addresses. It removes the dialing prefix on the C64 before opening the TCP socket. Include a space after the prefix when using a hostname. This preserves DNS names that begin with `ATD`.
 
 If you see **UCI ERROR 84 - HOST NOT FOUND**, press **F1** and try the numeric IPv4 address. Pressing **RETURN** at the menu repeats the last attempt.
 
@@ -147,7 +146,7 @@ Native UCI bypasses the 38,400-baud SwiftLink limit. Actual throughput depends o
 | SKIPPED BAD BLOCK - M | A memory transfer targeted a protected area. A red border warns that the block was skipped. Do not run that download |
 | SKIPPED BAD BLOCK - S | An invalid SID frame or register table was rejected |
 | SKIPPED BAD BLOCK - D | A disk block exceeded 256 bytes. The local file may be incomplete |
-| DISK ERROR OR INVALID PHONE BOOK | Check the drive number, disk, write protection and `OMEGA.BOOK` file |
+| RELOAD OMEGATERM FOR THE BBS DIRECTORY | Reload the PRG after leaving BASIC or receiving a program into the directory’s RAM |
 | Garbled screen just after connecting | Check that the BBS port accepts raw TCP with PETSCII and Turbo56K |
 | Delay on the first keystroke | Some firmware versions take tens of milliseconds to finish an empty read |
 

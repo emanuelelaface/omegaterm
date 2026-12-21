@@ -1,5 +1,5 @@
 ; Native dialer. Copied from RAM under I/O only while offline.
-; The five entries and last address are mirrored outside the overlay.
+; Store the last address in the overlay image so redial survives a session.
 Menu
     lda #6
     sta $d020
@@ -7,65 +7,30 @@ Menu
     sta $d021
     lda #$14
     sta $d018
-    lda bookDrive
-    bne Redraw
-    lda #8
-    sta bookDrive
-    sei
-    +DisRoms a
-    ldx #0
--   lda DRIVES,x
-    bpl +
-    inx
-    cpx #8
-    bne -
-    beq ++
-+   sta bookDrive
-++  +EnKernal a
-    cli
 Redraw
     lda #'4'
     bit columns
     bpl +
     lda #'8'
 +   sta widthDigit
-    ldx bookReleased
-    bne oldMenu
+    +StringOut otBanner
+    ldx directoryReleased
+    bne manualOnly
     jsr renderDirectory
-    jmp menuStatus
-oldMenu
-    +StringOut title
-    lda #0
-    sta entry
-drawEntry
-    ldx entry
-    txa
-    clc
-    adc #'1'
-    jsr CHROUT
-    lda #32
-    jsr CHROUT
-    jsr pointEntry
-    lda $fb
-    ldy $fc
-    jsr STROUT
-    lda #13
-    jsr CHROUT
-    inc entry
-    lda entry
-    cmp #5
-    bne drawEntry
-    +StringOut options
-    lda #0
-    ldx bookDrive
-    jsr PRNINT
-    +StringOut options2
+    jmp menuControls
+manualOnly
+    ; BASIC or a downloaded program owns the directory's RAM.
+    +StringOut reloadHint
+    +SetCursor 0,14
+    +StringOut connectKey
+menuControls
+    +SetCursor 0,16
     bit columns
     bvs +
-    +StringOut toggleHint
+    +StringOut widthKey
     jmp ++
 +   +StringOut wideReload
-++  +StringOut options3
+++  +StringOut commonKeys
     +StringOut address
 menuStatus
     +SetCursor 0,19
@@ -124,7 +89,7 @@ menuWait
     lda #0
     sta reason
     jsr awaitKey
-    ldx bookReleased
+    ldx directoryReleased
     bne standardKey
     jmp directoryKey
 standardKey
@@ -138,14 +103,6 @@ standardKey
     lda address
     beq manual
     jmp dial
-+   cmp #$86
-    beq edit
-    cmp #$87
-    bne +
-    jmp saveBook
-+   cmp #$88
-    bne +
-    jmp loadBook
 +   cmp #'C'
     bne +
     bit columns
@@ -154,56 +111,12 @@ standardKey
     eor #$80
     sta columns
     jmp Redraw
-+   cmp #'D'
-    bne +
-    inc bookDrive
-    lda bookDrive
-    cmp #16
-    bcc resetMenu
-    lda #8
-    sta bookDrive
-    bne resetMenu
-+   jsr digit
-    bcs menuWait
-    jsr pointEntry
-    ldy #0
-    lda ($fb),y
-    beq menuWait
--   lda ($fb),y
-    sta address,y
-    iny
-    cpy #slotSize
-    bne -
-    jmp dial
++   jmp menuWait
 manual
     jsr input
     bcs resetMenu
     jmp tryLine
 resetMenu
-    jmp Redraw
-edit
-    jsr promptRow
-    +StringOut which
-    jsr awaitKey
-    jsr digit
-    bcs resetMenu
-    jsr input
-    bcs resetMenu
-    lda line
-    beq saveSlot
-    jsr parseLine
-    bcs invalid
-saveSlot
-    ldx bookReleased
-    bne +
-    jmp saveNamed
-+   jsr pointEntry
-    ldy #slotSize-1
--   lda line,y
-    sta ($fb),y
-    dey
-    bpl -
-    jsr mirror
     jmp Redraw
 dial
     ldx #slotSize-1
@@ -220,7 +133,7 @@ tryLine
     sta address,x
     dex
     bpl -
-    jsr mirror
+    jsr rememberAddress
     jsr promptRow
     +StringOut connecting
     +StringOut address
@@ -234,34 +147,9 @@ awaitKey
     jsr READKB
     beq awaitKey
     rts
-digit
-    sec
-    sbc #'1'
-    cmp #5
-    sta entry
-    rts
-pointEntry
-    ldx bookReleased
-    bne +
-    jmp recordPtr
-+   ldx entry
-    lda entryLo,x
-    sta $fb
-    lda entryHi,x
-    sta $fc
-    rts
-entryLo !for i,0,4 { !byte <(book+i*slotSize) }
-entryHi !for i,0,4 { !byte >(book+i*slotSize) }
-
-mirror
+rememberAddress
     sei
     +DisRoms a
-    ldx #bookSize-1
--   lda book,x
-    sta bookSaved,x
-    dex
-    cpx #$ff
-    bne -
     ldx #slotSize-1
 -   lda address,x
     sta lastSaved,x
@@ -432,7 +320,7 @@ invalidPort
     sec
     rts
 
-; Normalize both keyboard input and old phonebook entries. Allow ATD, ATDT
+; Normalize typed addresses and redial requests. Allow ATD, ATDT
 ; and ATDP joined to a dotted IPv4 address. A DNS name needs a separating
 ; space so a name such as ATD-BBS.EXAMPLE is never silently redirected.
 cleanDialString
@@ -537,155 +425,18 @@ skipSpaces
 firstDigit !byte 0
 dots       !byte 0
 
-; Explicit F5/F7. Use a separate sequential file, never RT.PREF.
-saveBook
-    ldx bookReleased
-    bne +
-    jmp saveAll
-+   lda #writeEnd-writeName
-    ldx #<writeName
-    ldy #>writeName
-    jsr openBook
-    bcs fileError
-    ldx #2
-    jsr CHKOUT
-    bcs fileError
-    lda #0
-    sta used
--   ldx used
-    lda book,x
-    jsr CHROUT
-    jsr READST
-    bne fileError
-    inc used
-    lda used
-    cmp #bookSize
-    bne -
-    jsr closeBook
-    jsr driveStatus
-    bcs ioFail
-    jsr promptRow
-    +StringOut saved
-    jmp menuWait
-fileError
-    jsr closeBook
-ioFail
-    jsr promptRow
-    +StringOut diskError
-    jmp menuWait
-loadBook
-    ldx bookReleased
-    bne loadLegacy
-    jmp loadAll
-loadLegacy
-    lda #readEnd-readName
-    ldx #<readName
-    ldy #>readName
-    jsr openBook
-    bcs fileError
-    ldx #2
-    jsr CHKIN
-    bcs fileError
-    lda #0
-    sta used
-    sta field
--   jsr CHRIN
-    ldx used
-    sta staging,x
-    cmp #0
-    beq +
-    ldy field
-    cpy #slotSize-1
-    beq fileError
-    jsr legal
-    bcs fileError
-+   inc field
-    lda field
-    cmp #slotSize
-    bne +
-    lda #0
-    sta field
-+   inc used
-    jsr READST
-    ldx used
-    cpx #bookSize
-    beq +
-    cmp #0
-    bne fileError
-    beq -
-+   cmp #$40
-    bne fileError
-    jsr closeBook
-    ldx #bookSize-1
--   lda staging,x
-    sta book,x
-    dex
-    cpx #$ff
-    bne -
-    jsr mirror
-    lda bookReleased
-    bne +
-    jmp importFive
-+   jmp Redraw
-openBook
-    jsr SETNAM
-    lda #2
-    ldx bookDrive
-    ldy #2
-    jsr SETLFS
-    jmp OPEN
-closeBook
-    jsr CLRCHN
-    lda #2
-    jmp CLOSE
-driveStatus
-    lda #0
-    jsr SETNAM
-    lda #15
-    ldx bookDrive
-    tay
-    jsr SETLFS
-    jsr OPEN
-    bcs +
-    ldx #15
-    jsr CHKIN
-    bcs +
-    jsr CHRIN
-    cmp #'0'
-    bne +
-    jsr CHRIN
-    cmp #'0'
-    beq ++
-+   sec
-    bcs +++
-++  clc
-+++ php
-    jsr CLRCHN
-    lda #15
-    jsr CLOSE
-    plp
-    rts
-
-title
-    !text $93,$8e,$9f,$12," OMEGATERM ",$92,"  ULTIMATE II+   ",$05,"TCP/IP",13
-    !text $9a,"TURBO56K 0.8   /   C64   /   UCI 1.0",13,13
-    !text $9f,"QUICK DIAL - RELOAD FOR FULL DIRECTORY",$05,13
-    !byte 0
-options
-    !text 13,$9f,"F1",$05," CONNECT        ",$9f,"1-5",$05," DIAL",13
-    !text $9f,"F3",$05," EDIT ENTRY     ",$9f,"D",$05,"   DRIVE ",0
-options2
-    !text 13,$9f,"F5",$05," SAVE BOOK      ",$9f,"F7",$05,"  LOAD BOOK",13
-    !text $9f,"F8",$05," DISCONNECT     ",$9f,"STOP",$05," BASIC",13
-    !text $9f,"C",$05,"  COLUMNS        "
-widthDigit !text "40",0
-toggleHint !text $9f,"  (40/80)",0
-wideReload !text $96,"  RELOAD FOR 80",0
-options3 !byte 13
-    !text $9f,"RETURN",$05,"  REDIAL    ",$9f,"C=+F1",$05," MENU / HANG UP",13,0
+otBanner
+    !text $93,$8e,$9f,$12," OMEGATERM ",$92,"  1.0   ",$05,"ULTIMATE II+ TCP/IP",13
+    !text $9a,"BY EMANUELELAFACE     TURBO56K 0.8 UCI",13,$9e,0
+reloadHint  !text 13,$9f,"RELOAD OMEGATERM FOR THE BBS DIRECTORY",0
+connectKey  !text $9f,"F1",$05," CONNECT",0
+widthKey    !text $9f,"C",$05," COLUMNS "
+widthDigit  !text "40",0
+wideReload  !text $96,"RELOAD FOR 80",0
+commonKeys  !text $9f,"             STOP",$05," BASIC",13
+            !text $9f,"RETURN",$05," REDIAL   ",$9f,"C=+F1",$05," MENU / HANG UP",13,$9a,0
 ask         !text $9f,"IP OR HOST:PORT   (DEFAULT 6400)",13
             !text "E.G. 192.168.1.50:6400   STOP CANCELS",13,$05,"> ",0
-which       !text $9f,"ENTRY 1-5? BLANK CLEARS THE ENTRY",0
 connecting  !text $9f,"CONNECTING TO",13,$05,0
 badAddress  !text $96,"INVALID HOST OR PORT",0
 missing     !text $96,"ENABLE COMMAND INTERFACE ON ULTIMATE",0
@@ -702,27 +453,16 @@ tryAgain    !text 13,$05,"RETURN  RECONNECT",0
 skipped     !text $96,"SKIPPED BAD BLOCK - ",0
 fail        !text $96,"UCI ERROR ",0
 unknownHost !text " - HOST NOT FOUND",13,$05,"F1  TRY AGAIN WITH IP:PORT",0
-diskError   !text $96,"DISK ERROR OR INVALID PHONE BOOK",0
-saved       !text $99,"PHONE BOOK SAVED",0
 spaces      !fill 39,32
             !byte 13
             !fill 39,32
             !byte 13
             !fill 39,32
             !byte 0
-writeName   !text "@0:RTU.BOOK,S,W"
-writeEnd
-readName    !text "RTU.BOOK,S,R"
-readEnd
-entry       !byte 0
 used        !byte 0
-field       !byte 0
 port        !word 0
 twice       !word 0
 decimal     !byte 0
 host        !fill slotSize,0
 line        !fill slotSize,0
 address     !fill slotSize,0
-book        !fill bookSize,0
-; The staging bytes are backed up but need no initial image.
-staging = *
