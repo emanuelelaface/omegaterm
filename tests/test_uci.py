@@ -33,17 +33,19 @@ class TestUCI(unittest.TestCase):
         self.assertLessEqual(LABEL['ENDSHADOW'],0xe000)
         self.assertLessEqual(LABEL['EXTRAEND'],LABEL['pcmRing'])
         if ROM:
-            self.assertEqual(b.ram[1025:1034], bytes(128 | (v & 63) for v in b'OMEGATERM'))
+            self.assertEqual(b.ram[1025:1034], bytes(128 | v for v in b'OMEGATERM'))
 
     @unittest.skipUnless(ROM, 'Menu rendering needs the BASIC and KERNAL ROMs')
     def test_english_dialer(self):
         b = Bus().boot()
         menu = b.screen_lines()
         self.assertIn('OMEGATERM', menu[0])
-        self.assertIn('BY EMANUELELAFACE', menu[1])
+        self.assertEqual(b.io[0x18] & 0xfe, 0x16)
+        self.assertEqual(b.ram[1064:1066], bytes([0x42,0x19]))
+        self.assertEqual(menu[1].rstrip(), 'By EMANUELE LAFACE    TURBO56K 0.8 UCI')
         self.assertEqual(menu[2].split(), ['RETROBBS','PAGE','01/32'])
-        self.assertEqual(menu[6], '1 OMEGA 64 BBS'.center(40))
-        self.assertEqual(menu[7], 'OMEGABBS.SCUMM.IT:6400'.center(40))
+        self.assertEqual(menu[6], '1 OMEGA 64 BBS'.ljust(40))
+        self.assertEqual(menu[7], '  OMEGABBS.SCUMM.IT:6400'.ljust(40))
         self.assertEqual(menu[20].split(), ['+/-','PAGE','SPACE','GROUP','P','PERSONAL'])
         self.assertEqual(menu[21].split(), ['1-5','DIAL','F1','CONNECT','F3','EDIT','(RAM)'])
         self.assertEqual(menu[22].split(), ['S','FIND','N','NEXT','HOME','TOP'])

@@ -1,8 +1,7 @@
 ; Built-in BBS directory. Five 64-byte records per page, editable in RAM.
 ; This code must not run after BASIC or a download takes over $4d00-$7fff.
-; Center five two-line entries between the three-line header and footer.
+; Keep the five two-line entries vertically centered between header and footer.
 firstEntryRow = 3+(commandRow-3-10)/2
-entryRow     !byte 0
 entry        !byte 0
 field        !byte 0
 directoryPage     !byte 0
@@ -42,27 +41,6 @@ absPtr
     !for k,1,6 { asl }
     sta $fb
     rts
-showField
-    clc
-    adc $fb
-    ldy $fc
-    jmp STROUT
-
-; X = usable columns, Y = field offset. Allow two columns for the number
-; on a name line. The address uses the entire row, even for long hosts.
-centerField
--   lda ($fb),y
-    beq +
-    dex
-    iny
-    bne -
-+   txa
-centerRow
-    lsr
-    tay
-    ldx entryRow
-    clc
-    jmp PLOT
 
 renderDirectory
     ldx #5
@@ -74,9 +52,9 @@ renderDirectory
 +   stx groupNo
     lda groupLo,x
     ldy groupHi,x
-    jsr STROUT
+    jsr menuString
     +SetCursor 27,2
-    +StringOut pageLabel
+    +MenuOut pageLabel
     ldx directoryPage
     inx
     cpx #10
@@ -87,27 +65,12 @@ renderDirectory
     inx
 +   lda #0
     jsr PRNINT
-    +StringOut pageTotal
+    +MenuOut pageTotal
+    +SetCursor 0,firstEntryRow
     lda #0
     sta entry
 drawContact
-    lda entry
-    asl
-    clc
-    adc #firstEntryRow
-    sta entryRow
     jsr recordPtr
-    ldy #0
-    lda ($fb),y
-    beq centerEmpty
-    ldx #38
-    ldy #slotSize
-    jsr centerField
-    jmp drawNumber
-centerEmpty
-    lda #38-(emptyEnd-emptyText)
-    jsr centerRow
-drawNumber
     lda slotNo
     cmp matchNo
     bne +
@@ -129,35 +92,30 @@ drawNumber
     ldy #0
     lda ($fb),y
     bne +
-    +StringOut emptySlot
+    +MenuOut emptySlot
     jmp endContact
-+   lda #slotSize
-    jsr showField
-    inc entryRow
-    lda #$05
-    jsr CHROUT
++   ldy #slotSize
+    jsr menuField
+    +MenuOut addressIndent
     jsr recordPtr
-    ldx #40
     ldy #0
-    jsr centerField
-    jsr recordPtr
-    lda #0
-    jsr showField
+    jsr menuField
 endContact
+    lda #13
+    jsr CHROUT
     inc entry
     lda entry
     cmp #5
-    beq +
-    jmp drawContact
-+   +SetCursor 0,commandRow
-    +StringOut directoryKeys
+    bne drawContact
+    +SetCursor 0,commandRow
+    +MenuOut directoryKeys
     rts
 
 pageLabel !text $9a,"PAGE ",$05,0
 pageTotal !text $9a,"/32",0
-emptySlot !byte $9b
-emptyText !text "- EMPTY -"
-emptyEnd  !byte 0
+; A two-column indent lines the address up with the name after the slot number.
+addressIndent !text 13,$05,"  ",0
+emptySlot !text $9b,"- EMPTY -",13,0
 directoryKeys
     !text $9f,"+/-",$05," PAGE    ",$9f,"SPACE",$05," GROUP  ",$9f,"P",$05," PERSONAL",13
     !text $9f,"1-5",$05," DIAL    ",$9f,"F1",$05," CONNECT   ",$9f,"F3",$05," EDIT (RAM)",13
@@ -238,7 +196,7 @@ selectPage
 ; Only update a record after both fields are accepted.
 edit
     jsr promptRow
-    +StringOut which
+    +MenuOut which
     jsr awaitKey
     sec
     sbc #'1'
@@ -254,7 +212,7 @@ edit
     jmp invalid
 +
     jsr promptRow
-    +StringOut namePrompt
+    +MenuOut namePrompt
     jsr readLabel
     bcs abandonEdit
     jsr recordPtr
@@ -338,13 +296,13 @@ labelKey
     bcs labelKey
     sta typedName,x
     inc editLength
-    jsr CHROUT
+    jsr menuChar
     jmp labelKey
 
 ; Case-insensitive substring search across the name and host:port.
 findText
     jsr promptRow
-    +StringOut searchPrompt
+    +MenuOut searchPrompt
     jsr readLabel
     bcs cancelFind
     lda typedName
@@ -395,7 +353,7 @@ findByte
 +   cmp searchStart
     bne findRecord
     jsr promptRow
-    +StringOut noMatch
+    +MenuOut noMatch
     jmp menuWait
 foundRecord
     lda slotNo

@@ -78,11 +78,9 @@ class TestDirectory(unittest.TestCase):
         self.assertFalse(b.cmdlog)
 
     @unittest.skipUnless(ROM, 'Screen layout needs the BASIC and KERNAL ROMs')
-    def test_centered_directory_on_every_page(self):
+    def test_left_aligned_directory_on_every_page(self):
         b=Bus().boot()
         first=b.screen_lines()
-        def centered(text):
-            return (' '*((40-len(text))//2)+text).ljust(40)
         for page in range(32):
             with self.subTest(page=page+1):
                 screen=b.screen_lines()
@@ -93,8 +91,8 @@ class TestDirectory(unittest.TestCase):
                     address,name=record(b,page*5+slot)
                     title=f'{slot+1} '+(name.decode() or '- EMPTY -')
                     row=6+slot*2
-                    self.assertEqual(screen[row],centered(title))
-                    self.assertEqual(screen[row+1],centered(address.decode()))
+                    self.assertEqual(screen[row],title.ljust(40))
+                    self.assertEqual(screen[row+1],('  '+address.decode()).ljust(40))
                 self.assertEqual(screen[16:20],[' '*40]*4)
                 self.assertEqual(screen[20:],first[20:])
             press(b,b'+')
@@ -108,7 +106,7 @@ class TestDirectory(unittest.TestCase):
         name=b'B'*27
         press(b,b'\x865'+address+b'\r'+name+b'\r')
         edited=b.screen_lines()
-        self.assertEqual(edited[14],(' '*5+'5 '+name.decode()).ljust(40))
+        self.assertEqual(edited[14],('5 '+name.decode()).ljust(40))
         self.assertEqual(edited[15],(' '*2+address.decode()).ljust(40))
         self.assertEqual(edited[20:],first[20:])
         press(b,b'SNOTFOUND1234567\r')
@@ -134,6 +132,12 @@ class TestDirectory(unittest.TestCase):
         b.run('menuWait')
         self.assertEqual(b.get('directoryPage'),match//5)
         self.assertEqual(b.get('matchNo'),match)
+        if ROM:
+            screen=b.screen_lines()
+            self.assertTrue(screen[1].startswith('By EMANUELE LAFACE'))
+            row=6+2*(match%5)
+            self.assertEqual(screen[row].rstrip(),f'{match%5+1} MICROTOWN')
+            self.assertEqual(screen[row+1].rstrip(),'  MICROTOWNBBS.COM:6400')
         self.assertEqual(b.ram[START:0x8000],DEFAULT)
         press(b,b'SNOMATCH999\r')
         self.assertEqual(b.get('directoryPage'),match//5)

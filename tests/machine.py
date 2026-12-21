@@ -321,9 +321,14 @@ class Bus:
         self.run(stop)
 
     def screen_lines(self):
-        # Ignore the reverse-video bit and decode the C64 menu character set.
-        return [''.join(chr((ch&63)+64 if ch&127<32 else ch&127)
-                        for ch in self.ram[offset:offset+40])
+        # Screen codes 1..26 are lowercase when VIC-II uses the mixed-case ROM.
+        mixed = self.io[0x18] & 0x02
+        def glyph(ch):
+            code = ch & 0x7f
+            if mixed and 1 <= code <= 26:
+                return chr(code+96)
+            return chr(code+64 if code < 32 else code)
+        return [''.join(glyph(ch) for ch in self.ram[offset:offset+40])
                 for offset in range(1024,2024,40)]
 
     def screen(self):

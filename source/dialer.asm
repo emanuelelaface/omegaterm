@@ -1,6 +1,11 @@
 ; Native dialer. Copied from RAM under I/O only while offline.
 ; Store the last address in the overlay image so redial survives a session.
 ; Screen rows are zero-based. The bottom five rows stay visible during input.
+!macro MenuOut .addr {
+    lda #<.addr
+    ldy #>.addr
+    jsr menuString
+}
 commandRow = 25-5
 promptTop  = commandRow-3
 Menu
@@ -8,34 +13,34 @@ Menu
     sta $d020
     lda #0
     sta $d021
-    lda #$14
-    sta $d018
 Redraw
+    lda #$16                ; screen at $0400, mixed-case character ROM
+    sta $d018
     lda #'4'
     bit columns
     bpl +
     lda #'8'
 +   sta widthDigit
-    +StringOut otBanner
+    +MenuOut otBanner
     ldx directoryReleased
     bne manualOnly
     jsr renderDirectory
     jmp menuControls
 manualOnly
     ; BASIC or a downloaded program owns the directory's RAM.
-    +StringOut reloadHint
+    +MenuOut reloadHint
     +SetCursor 0,commandRow+1
-    +StringOut connectKey
+    +MenuOut connectKey
 menuControls
     +SetCursor 0,commandRow+3
     bit columns
     bvs +
-    +StringOut widthKey
+    +MenuOut widthKey
     jmp ++
-+   +StringOut wideReload
-++  +StringOut commonKeys
++   +MenuOut wideReload
+++  +MenuOut commonKeys
     +SetCursor 0,promptTop
-    +StringOut address
+    +MenuOut address
 menuStatus
     +SetCursor 0,promptTop+1
     lda uciCmd
@@ -46,7 +51,7 @@ menuStatus
     cmp #'I'
     bne +
 noInterface
-    +StringOut missing
+    +MenuOut missing
     jmp menuWait
 +   cmp #'E'
     beq showCode
@@ -54,8 +59,8 @@ noInterface
     beq showTimeout
     cmp #'C'
     beq showWarning
-    +StringOut badStream
-    +StringOut operation
+    +MenuOut badStream
+    +MenuOut operation
     lda fault
     sec
     sbc #'1'
@@ -63,31 +68,31 @@ noInterface
     tax
     lda faultText,x
     ldy faultText+1,x
-    jsr STROUT
-    +StringOut tryAgain
+    jsr menuString
+    +MenuOut tryAgain
     jmp menuWait
 showWarning
     lda recovery
     beq menuWait
-    +StringOut skipped
+    +MenuOut skipped
     lda recovery
-    jsr CHROUT
+    jsr menuChar
     lda #0
     sta recovery
     jmp menuWait
 showTimeout
-    +StringOut timedOut
+    +MenuOut timedOut
     jmp menuWait
 showCode
-    +StringOut fail
-    +StringOut lastCode
+    +MenuOut fail
+    +MenuOut lastCode
     lda lastCode
     cmp #'8'
     bne menuWait
     lda lastCode+1
     cmp #'4'
     bne menuWait
-    +StringOut unknownHost
+    +MenuOut unknownHost
     jmp menuWait
 menuWait
     lda #0
@@ -139,13 +144,13 @@ tryLine
     bpl -
     jsr rememberAddress
     jsr promptRow
-    +StringOut connecting
-    +StringOut address
+    +MenuOut connecting
+    +MenuOut address
     jsr netConnect
     jmp StartSession
 invalid
     jsr promptRow
-    +StringOut badAddress
+    +MenuOut badAddress
     jmp menuWait
 awaitKey
     jsr READKB
@@ -164,14 +169,42 @@ rememberAddress
     rts
 promptRow
     +SetCursor 0,promptTop
-    +StringOut spaces
+    +MenuOut spaces
     +SetCursor 0,promptTop
     rts
 
-; C64 upper/graphics keyboard. Accept shifted PETSCII letters too.
+; Translate letters only at display time. Keep the directory, keyboard input,
+; search terms and network bytes in their original encoding.
+menuString
+    sta $fb
+    sty $fc
+    ldy #0
+menuField
+-   lda ($fb),y
+    beq +
+    jsr menuChar
+    iny
+    bne -
++   rts
+menuChar
+    cmp #'A'
+    bcc emitMenuChar
+    cmp #'Z'+1
+    bcs +
+    ora #$80                ; shifted PETSCII for uppercase A-Z
+    bne emitMenuChar
++   cmp #'a'
+    bcc emitMenuChar
+    cmp #'z'+1
+    bcs emitMenuChar
+    and #$df                ; unshifted PETSCII for lowercase a-z
+emitMenuChar
+    jmp CHROUT
+
+; Accept shifted PETSCII letters too.
 input
     jsr promptRow
-    +StringOut ask
+    +MenuOut ask
     lda #0
     sta used
     ldx #slotSize-1
@@ -210,7 +243,7 @@ storeKey
     bcs nextKey
     sta line,x
     inc used
-    jsr CHROUT
+    jsr menuChar
     jmp nextKey
 cancelEdit
     sec
@@ -430,8 +463,8 @@ firstDigit !byte 0
 dots       !byte 0
 
 otBanner
-    !text $93,$8e,$9f,$12," OMEGATERM ",$92,"  1.0   ",$05,"ULTIMATE II+ TCP/IP",13
-    !text $9a,"BY EMANUELELAFACE     TURBO56K 0.8 UCI",13,$9e,0
+    !text $93,$9f,$12," OMEGATERM ",$92,"  1.0   ",$05,"ULTIMATE II+ TCP/IP",13
+    !text $9a,"By EMANUELE LAFACE    TURBO56K 0.8 UCI",13,$9e,0
 reloadHint  !text 13,$9f,"RELOAD OMEGATERM FOR THE BBS DIRECTORY",0
 connectKey  !text $9f,"F1",$05," CONNECT",0
 widthKey    !text $9f,"C",$05," COLUMNS "
