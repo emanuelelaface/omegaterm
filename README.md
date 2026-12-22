@@ -49,7 +49,7 @@ Press **C** in the menu to change the width for the next connection. The menu an
 
 **40×25** uses the C64 character generator. Choose it for traditional PETSCII art, raw screen dumps and fixed 40-column menus. **80×25** uses the 4×8 bitmap font from the display preview. It supports mixed case, uppercase and compact graphics, reverse video, ink and background colors, editing, text windows and scrolling. Two adjacent cells share one pair of colors. Graphics glyphs are approximations at this size. Drawing and scrolling cost more C64 CPU time than in standard text mode. Both widths use the same native UCI socket.
 
-A server can request the actual dimensions with Turbo56K `$A4 01`. OmegaTerm respects the line breaks it receives. If a BBS formats everything for 40 columns, the lines can still end halfway across the display. The optional [RetroBBS 0.61 patch](retrobbs/README.md) enables 80-column wrapping and cursor positioning for compatible sessions. Operators of other BBSs can use the same dimensions query.
+Select 80 columns directly in OmegaTerm. A BBS can query the selected width with Turbo56K `$A4 01`. OmegaTerm preserves the line breaks it receives, so a BBS that sends a line break after 40 characters will still use only half the width.
 
 Turbo56K pictures use their original memory addresses. The terminal switches back to its wide display on the text command. The split-screen routine can show a picture above the wide text area. During disk transfers the drive prompt uses standard text and the wide page restarts when the transfer ends.
 

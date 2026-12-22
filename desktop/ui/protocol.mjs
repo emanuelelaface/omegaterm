@@ -8,7 +8,7 @@ for (const [first, row] of [
   [0xa0,[0,0,0,1,1]], [0xb0,[2,2,1,2,0,2,1,1]]
 ]) row.forEach((v,i)=>parameters.set(first+i,v))
 
-// Match the exact profile recognized by the project's RetroBBS 0.61 patch.
+// Both editions use the same 22-byte terminal ID followed by the Turbo56K version.
 export const id = [...new TextEncoder().encode('RTOMEGATERM 1.0 UCI'.padEnd(22)),0,8]
 const defaultOrder=()=>Uint8Array.from({length:25}, (_,i)=>i)
 export function crc16(bytes) {

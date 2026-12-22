@@ -42,7 +42,7 @@ Directory changes, the last dialed address, column width, audio and scanlines ar
 ## Compatibility
 
 - Two original 8×8 bitmap character sets, PETSCII editing, reverse video, 16 colors, cursor control, windows and scrolling. Glyphs differ slightly from a stock character ROM.
-- The wire profile uses the same 22-byte padded ID `RTOMEGATERM 1.0 UCI` and version bytes `00 08` as the cartridge edition. This preserves existing [RetroBBS width negotiation](https://github.com/emanuelelaface/omegaterm/tree/main/retrobbs). The transport is Node TCP. Hosts that format fixed 40-column lines still send those breaks in wide mode.
+- OmegaTerm Desktop uses direct TCP and reports the same 22-byte padded ID `RTOMEGATERM 1.0 UCI` and version bytes `00 08` as the cartridge edition. Turbo56K `$A4 01` reports the selected dimensions. The terminal preserves line breaks sent by the BBS, including those at column 40.
 - Turbo56K memory blocks use an isolated 64 KiB array. Hires, multicolor, split screens, drawing commands and direct writes to the 40-column matrix are supported. The 80-column text buffer is separate. Use 40 columns for direct screen dumps.
 - Mono PCM plays low nibble first in the 11 kHz rate class. A three-voice PAL synthesizer approximates SID register streams at 50 frames/s. Filters, combined waveforms and timing differ from the physical chip. Hardware speech output is unavailable.
 - File transfers ask for consent, verify CRC-16 on blocks up to 256 bytes and offer a native save dialog after completion. Transfers are limited to 16 MiB and 65,536 blocks. A memory transfer starting at $0801 exposes **Save PRG** for that block. OmegaTerm does not run downloaded code or emulate the BASIC interpreter.
