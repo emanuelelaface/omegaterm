@@ -1,0 +1,73 @@
+# OmegaTerm Desktop 1.0
+
+A PETSCII and Turbo56K 0.8 terminal by Emanuele Laface ([emanuelelaface](https://github.com/emanuelelaface)). The Electron main process opens a **direct TCP connection** from this computer to the BBS. No relay, browser extension, cartridge, ROM or serial adapter is required.
+
+## Open a portable build
+
+- **Windows x64** — Extract the complete ZIP and open **OmegaTerm.exe**. Keep the executable, DLLs and resources together.
+- **macOS 13 or later** — Use the arm64 archive for Apple silicon or x64 for Intel. Extract it and open **OmegaTerm.app**.
+- **Linux x64** — Make the AppImage executable and launch it. A graphical session and support for Chromium sandboxing are required. On systems without FUSE, use the AppImage option `--appimage-extract-and-run` or run from source.
+
+These are community builds. Windows packages have no publisher signature. macOS packages use an ad hoc signature and are not notarized. If your system blocks a build, use the source instructions below or a package signed by a publisher you trust.
+
+## First call
+
+1. Select **40 COL** for classic BBS art, or **80 COL** for wide text. The width is fixed during a call.
+2. Click a BBS or press **1–5**. **F1** accepts a DNS name, IPv4 address or bracketed IPv6 address with an optional port, for example `127.0.0.1:6400`. The default port is 6400. Hayes prefixes such as `ATD 127.0.0.1:6400` are optional.
+3. When RetroBBS asks for terminal detection, press **Backspace**.
+4. Press **Esc** to hang up or **Ctrl+F1** or **F8** to leave even during an incoming file prompt. **R** redials from the directory.
+
+This is unencrypted raw TCP. Use a dedicated BBS password. There is no TLS, ANSI emulation, Telnet option negotiation or IAC escaping. The 116 preloaded destinations include hosts reported offline and hosts that use other protocols. Inclusion does not establish that a board is reachable or compatible. The directory is bundled from [the C64 snapshot](https://github.com/emanuelelaface/omegaterm/tree/main/directory) with thanks to Microtown BBS and SolidState.
+
+## Controls
+
+| Key | Action |
+|---|---|
+| Up / Down, Enter | Select and call |
+| Left / Right or + / − | Turn the page |
+| Space, Home, P | Next group, first page, personal pages |
+| S, then type and press Enter | Find a name or address and highlight it in the directory |
+| F3 or right-click | Edit the selected entry, clear it or restore its bundled value |
+| C | Toggle 40/80 columns in the directory |
+| ? | Show the keyboard reference |
+| Ctrl+M, Ctrl+G, F11 | Audio, CRT scanlines, full screen |
+| Ctrl+Shift+L | Switch between mixed case and uppercase/graphics during a call |
+| Shift+Enter, Shift+Home | Line feed, clear screen |
+| Ctrl+1–8 / Alt+1–8 | PETSCII colors |
+| Ctrl+9 / Ctrl+0 | Reverse video on / off |
+| Space during audio, F7 during file transfer | Stop audio, cancel transfer at the next block |
+
+Directory changes, the last dialed address, column width, audio and scanlines are stored locally in the application's browser profile. The profile does not store a terminal transcript. Raw TCP calls start only when you dial. There is no background polling of the directory.
+
+## Compatibility
+
+- Two original 8×8 bitmap character sets, PETSCII editing, reverse video, 16 colors, cursor control, windows and scrolling. Glyphs differ slightly from a stock character ROM.
+- The wire profile uses the same 22-byte padded ID `RTOMEGATERM 1.0 UCI` and version bytes `00 08` as the cartridge edition. This preserves existing [RetroBBS width negotiation](https://github.com/emanuelelaface/omegaterm/tree/main/retrobbs). The transport is Node TCP. Hosts that format fixed 40-column lines still send those breaks in wide mode.
+- Turbo56K memory blocks use an isolated 64 KiB array. Hires, multicolor, split screens, drawing commands and direct writes to the 40-column matrix are supported. The 80-column text buffer is separate. Use 40 columns for direct screen dumps.
+- Mono PCM plays low nibble first in the 11 kHz rate class. A three-voice PAL synthesizer approximates SID register streams at 50 frames/s. Filters, combined waveforms and timing differ from the physical chip. Hardware speech output is unavailable.
+- File transfers ask for consent, verify CRC-16 on blocks up to 256 bytes and offer a native save dialog after completion. Transfers are limited to 16 MiB and 65,536 blocks. A memory transfer starting at $0801 exposes **Save PRG** for that block. OmegaTerm does not run downloaded code or emulate the BASIC interpreter.
+
+## Run or build from source
+
+Use Node.js 24 and npm. From the repository's `desktop` directory run
+
+```sh
+npm ci
+npm start
+```
+
+The first run may download Electron. The source layout also needs the parent directory's `LICENSE` and `directory/boards.csv`. The app has no production npm dependencies beyond the Electron runtime.
+
+```sh
+npm test
+npm run smoke
+npm run pack
+```
+
+The Node tests cover the protocol, display, keyboard, directory, file blocks and audio. The smoke test opens a real Electron window with a temporary profile and a TCP listener on loopback. It checks persistence, IPC, a partial transfer, hang-up, redial and a refused connection. It needs a graphical desktop. The existing `tools/bench_server.py` at the repository root also works. Run it with `--columns` and dial `127.0.0.1:6400`.
+
+Packaging creates a portable application directory under `desktop/dist`. Move previous builds before rebuilding. To cross-package from an extracted, checksum-verified Electron ZIP, use `node pack.mjs /path/to/distribution win32 x64` or the corresponding platform and architecture. Use a Unix host to preserve symlinks for macOS. Mac packaging uses codesign on macOS and requires rcodesign on other hosts. Zip the Windows or macOS output, preserving symbolic links on macOS. Linux output is an AppDir suitable for appimagetool.
+
+## License
+
+MIT. See LICENSE-OmegaTerm.txt in the portable distribution or the [project license](https://github.com/emanuelelaface/omegaterm/blob/main/LICENSE). Based on the protocol and behavior of OmegaTerm for C64 and Retroterm by Jorge Castillo and Pablo Roldán. Electron and Chromium notices accompany the runtime.

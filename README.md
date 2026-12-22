@@ -4,6 +4,8 @@
 
 OmegaTerm uses the Ultimate’s native TCP stack through the Ultimate Command Interface (UCI). It supports PETSCII, Turbo56K 0.8, 40- and 80-column text, pictures, split screens, disk downloads and SID/PCM audio. SwiftLink emulation can stay off.
 
+[**OmegaTerm Desktop for Windows, macOS and Linux**](desktop/README.md)
+
 [**Standalone PRG**](build/omegaterm.prg) · [**D64 disk image**](build/omegaterm.d64) · [**BBS directory**](directory/README.md) · [**MIT license**](LICENSE)
 
 ## First connection
