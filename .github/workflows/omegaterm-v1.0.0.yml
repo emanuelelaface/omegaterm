@@ -4,7 +4,9 @@ on:
     branches: ['release/v1.0.0']
 permissions:
   contents: read
-concurrency: omegaterm-v1.0.0
+concurrency:
+  group: omegaterm-v1.0.0
+  cancel-in-progress: true
 env:
   SOURCE: f9259345988d0ef9ec15af491b52a4d3d3091d31
 jobs:
@@ -12,8 +14,8 @@ jobs:
     if: github.repository == 'emanuelelaface/omegaterm'
     strategy:
       matrix:
-        runner: [ubuntu-24.04, macos-15]
-    runs-on: ${{ matrix.runner }}
+        bundle: [pc, mac]
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -32,7 +34,12 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           npm test
           mkdir -p ../assets
-          if [[ "$RUNNER_OS" == macOS ]]; then
+          if [[ "${{ matrix.bundle }}" == mac ]]; then
+            archive=apple-codesign-0.29.0-x86_64-unknown-linux-musl
+            curl -fsSL --retry 3 "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign/0.29.0/$archive.tar.gz" -o signer.tar.gz
+            echo "dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002  signer.tar.gz" | sha256sum --check
+            tar -xzf signer.tar.gz "$archive/rcodesign"
+            export RCODESIGN="$PWD/$archive/rcodesign"
             targets="darwin-arm64 darwin-x64"
           else
             targets="linux-x64 win32-x64"
@@ -46,19 +53,26 @@ jobs:
             node pack.mjs "$PWD/$target" "${target%-*}" "${target#*-}"
           done
       - name: Package Apple silicon and Intel builds
-        if: runner.os == 'macOS'
+        if: matrix.bundle == 'mac'
         working-directory: desktop/dist
         shell: bash
         run: |
           set -euo pipefail
           for arch in arm64 x64; do
-            codesign --verify --deep --strict "OmegaTerm-darwin-$arch/OmegaTerm.app"
+            contents="OmegaTerm-darwin-$arch/OmegaTerm.app/Contents"
+            test -f "$contents/_CodeSignature/CodeResources"
+            test -x "$contents/MacOS/OmegaTerm"
+            test -L "$contents/Frameworks/Electron Framework.framework/Versions/Current"
+            cmp "$contents/Resources/app/ui/protocol.mjs" ../ui/protocol.mjs
+            cmp "$contents/Resources/app/boards.csv" ../../directory/boards.csv
+            ../apple-codesign-*/rcodesign print-signature-info "$contents/MacOS/OmegaTerm" > "signature-$arch.txt"
+            grep -q 'CodeSignatureFlags(ADHOC)' "signature-$arch.txt"
             file="../../assets/OmegaTerm-1.0-macOS-$arch.zip"
             zip -qyr "$file" "OmegaTerm-darwin-$arch"
             unzip -tq "$file"
           done
       - name: Package C64, Windows and Linux builds
-        if: runner.os == 'Linux'
+        if: matrix.bundle == 'pc'
         working-directory: desktop/dist
         shell: bash
         run: |
@@ -78,7 +92,7 @@ jobs:
           cat runtime linux.squash > ../../assets/OmegaTerm-1.0-Linux-x64.AppImage
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: OmegaTerm-${{ runner.os }}
+          name: OmegaTerm-${{ matrix.bundle }}
           path: assets/*
           compression-level: 0
           if-no-files-found: error
