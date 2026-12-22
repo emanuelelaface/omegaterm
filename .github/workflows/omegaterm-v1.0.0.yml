@@ -1,0 +1,139 @@
+name: OmegaTerm 1.0.0 release
+on:
+  push:
+    branches: ['release/v1.0.0']
+permissions:
+  contents: read
+concurrency: omegaterm-v1.0.0
+env:
+  SOURCE: f9259345988d0ef9ec15af491b52a4d3d3091d31
+jobs:
+  package:
+    if: github.repository == 'emanuelelaface/omegaterm'
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.SOURCE }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Test desktop and fetch verified Electron distributions
+        working-directory: desktop
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm test
+          mkdir -p ../assets
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            targets="darwin-arm64 darwin-x64"
+          else
+            targets="linux-x64 win32-x64"
+          fi
+          for target in $targets; do
+            file="electron-v45.8.2-$target.zip"
+            digest=$(node -p "require('./node_modules/electron/checksums.json')['$file']")
+            curl -fsSL --retry 3 "https://github.com/electron/electron/releases/download/v45.8.2/$file" -o "$file"
+            echo "$digest  $file" | shasum -a 256 -c -
+            unzip -q "$file" -d "$target"
+            node pack.mjs "$PWD/$target" "${target%-*}" "${target#*-}"
+          done
+      - name: Package Apple silicon and Intel builds
+        if: runner.os == 'macOS'
+        working-directory: desktop/dist
+        shell: bash
+        run: |
+          set -euo pipefail
+          for arch in arm64 x64; do
+            codesign --verify --deep --strict "OmegaTerm-darwin-$arch/OmegaTerm.app"
+            file="../../assets/OmegaTerm-1.0-macOS-$arch.zip"
+            zip -qyr "$file" "OmegaTerm-darwin-$arch"
+            unzip -tq "$file"
+          done
+      - name: Package C64, Windows and Linux builds
+        if: runner.os == 'Linux'
+        working-directory: desktop/dist
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp ../../build/omegaterm.{prg,d64} ../../assets
+          (cd ../../assets && echo '27e38490871b316ef580b7256623035ae3cabbf2822b2eaf4f650ec449be5070  omegaterm.d64' | sha256sum --check)
+          (cd ../../assets && echo '49f12f145d9cbe84c9fdc109241dc27cd82670ad0c9c34021795042b6a487ae7  omegaterm.prg' | sha256sum --check)
+          zip -qyr ../../assets/OmegaTerm-1.0-Windows-x64.zip OmegaTerm-win32-x64
+          unzip -tq ../../assets/OmegaTerm-1.0-Windows-x64.zip
+          if ! command -v mksquashfs; then
+            sudo apt-get update -qq
+            sudo apt-get install -y squashfs-tools
+          fi
+          curl -fsSL --retry 3 https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64 -o runtime
+          echo '617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46  runtime' | sha256sum --check
+          mksquashfs OmegaTerm-linux-x64 linux.squash -all-root -noappend -comp zstd -Xcompression-level 16 -b 1M -no-progress
+          cat runtime linux.squash > ../../assets/OmegaTerm-1.0-Linux-x64.AppImage
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: OmegaTerm-${{ runner.os }}
+          path: assets/*
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: OmegaTerm-*
+          merge-multiple: true
+          path: assets
+      - name: Verify the six downloads and publish v1.0.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          files=(omegaterm.prg omegaterm.d64 OmegaTerm-1.0-Windows-x64.zip OmegaTerm-1.0-macOS-arm64.zip OmegaTerm-1.0-macOS-x64.zip OmegaTerm-1.0-Linux-x64.AppImage)
+          for f in "${files[@]}"; do test -s "$f"; done
+          sha256sum "${files[@]}" > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$SOURCE"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v1.0.0" --jq 'map(select(.ref=="refs/tags/v1.0.0")) | length')" -eq 0
+          cat > ../RELEASE.md <<'END_NOTES'
+          **One terminal for the Commodore 64 and desktop computers.** Both editions speak PETSCII and Turbo56K 0.8, connect directly over TCP, and include 116 BBS destinations across 32 pages. Choose 40 or 80 columns before dialing.
+
+          ## Choose a download
+
+          | Platform | File | Getting started |
+          | --- | --- | --- |
+          | Commodore 64 + Ultimate II+ | `omegaterm.prg` | Enable the Ultimate Command Interface and run the standalone program. |
+          | Commodore 64 + Ultimate II+ | `omegaterm.d64` | Mount on drive 8, enter `LOAD"*",8,1`, then `RUN`. The disk includes the same PRG with the directory built in. |
+          | Windows x64 | `OmegaTerm-1.0-Windows-x64.zip` | Extract the whole archive and launch OmegaTerm.exe. |
+          | macOS 13+ on Apple silicon | `OmegaTerm-1.0-macOS-arm64.zip` | Extract and launch OmegaTerm.app. |
+          | macOS 13+ on Intel | `OmegaTerm-1.0-macOS-x64.zip` | Extract and launch OmegaTerm.app. |
+          | Linux x64 | `OmegaTerm-1.0-Linux-x64.AppImage` | Mark the AppImage as executable and open it. |
+
+          Windows builds are unsigned. The macOS apps are ad hoc signed and have not been notarized. The desktop SID synthesizer approximates the original chip. Use `SHA256SUMS.txt` to verify your download.
+
+          ## First call
+
+          - Press **1–5** to call a board, **S** to search, or **F1** to enter a host and port. The default port is 6400.
+          - If RetroBBS asks for terminal detection, press **INST/DEL** on C64 or **Backspace** on desktop.
+          - Hang up with **Commodore+F1** on C64 or **Esc** on desktop.
+          - Use a raw TCP port for PETSCII. Connections are unencrypted. Availability and compatibility vary by BBS.
+
+          [C64 guide](https://github.com/emanuelelaface/omegaterm/blob/v1.0.0/README.md) · [Desktop guide](https://github.com/emanuelelaface/omegaterm/blob/v1.0.0/desktop/README.md) · [Directory](https://github.com/emanuelelaface/omegaterm/blob/v1.0.0/directory/README.md) · [MIT license](https://github.com/emanuelelaface/omegaterm/blob/v1.0.0/LICENSE)
+
+          By Emanuele Laface. Based on Retroterm by Jorge Castillo and Pablo Roldán.
+          END_NOTES
+          gh release create v1.0.0 "${files[@]}" SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --target "$SOURCE" --title "OmegaTerm 1.0.0 for Commodore 64 and Desktop" --notes-file ../RELEASE.md --latest
