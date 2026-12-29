@@ -49,6 +49,8 @@ F7 opens `OMEGA.BOOK,S,R` on logical file 2, secondary address 2. `source/book_d
 
 The [$93 extension](turbo56k.md#omegaterm-mucsufli-extension) keeps the original terminal ID. The resident guard in `source/muc_guard.asm` validates the header and consumes rejected packets by length. A RAM transfer overlapping the viewer disables its capability flags. The two display fields share RAM with the terminal, the offline directory and the temporary wide display. `source/muc.asm` uses page and fragment swaps so UCI remains usable while bytes arrive. The 6510 raster routine takes over only after the whole image arrives. CIA1 timer B aligns the raster while CIA2 timer B stays assigned to the network.
 
+Each display line forces a late bad line, so the VIC-II reads `$FF` as the colours of screen columns 0 to 2 and shows them light grey. `muSpriteByte` notes whether the first sprite carries any dots. If not, `muCover` fills it with solid data from screen row 3 to 198, `muPrepare` paints the strips black, and `muNext` moves that sprite to X 0 in front of the bitmap as one plain black colour. The number of active sprites and every timed instruction stay the same. Fifteen entries of `muOffs` keep the swapped terminal bytes clear of the extra sprite rows.
+
 Before reception overwrites the directory, `source/book_swap.asm` sets `directoryReleased` to 2 and preserves the menu code and file reader in 24-byte gaps between VIC-II fetches and the terminal backup. The same exchange restores the code on a normal exit, a local escape or an interrupted read. The records are cleared. F7 can now load another list. The drive number and last address survive. The disk file supplies only records.
 
 ## Local escape and recovery

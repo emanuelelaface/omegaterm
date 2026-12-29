@@ -70,6 +70,8 @@ This experimental command is specific to compatible OmegaTerm clients and server
 
 The first two views alternate fields on PAL hardware. Desktop blends the fields with an approximate PAL filter for view 0 and without it for view 1. Views 2 and 3 select field A and B respectively. Inside the declared payload, `FF` and `FE` are ordinary data bytes. After the payload the server waits for a key before sending further commands.
 
+The first of the five sprites, bytes 0 to 2 of each 15, covers picture columns 8 to 55. If it is empty in every row of both fields, the C64 viewer uses it to hide the three screen columns that the VIC-II cannot colour in this mode, and everything around the picture is black. With any dot in it the viewer keeps all five sprites in the picture and draws the light frame of the original slideshow. Desktop always shows black.
+
 ### Drawing Primitives
 
 | Hex | Dec | Description

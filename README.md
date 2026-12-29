@@ -50,7 +50,7 @@ The disk directory fills 32 pages with [116 destinations](directory/boards.csv) 
 OmegaTerm supports an experimental full-screen picture extension for compatible PET64 servers. Use **PAL at normal speed** on a C64 with the Ultimate Command Interface. The viewer fits in 64 KiB with the REU disabled. A compatible server supplies the image data. On NTSC the Side 4 plugin can offer Koala instead.
 
 1. Open **Side 4 MUCSUFLI** on a server that provides the gallery. Select **1–4**. The C64 border changes from blue to light blue halfway through reception.
-2. Use **SPACE** for the next image, **M** for Koala, **V** to cycle views and **Q** to return to the BBS. The PAL viewer alternates two 280×184 fields. Views A and B hold a single field to reduce flicker. The desktop client can blend both fields in software.
+2. Use **SPACE** for the next image, **M** for Koala, **V** to cycle views and **Q** to return to the BBS. The PAL viewer alternates two 280×184 fields. Views A and B hold a single field to reduce flicker. The desktop client can blend both fields in software. Around the picture the C64 shows black, or a light frame if the picture itself needs all [five sprites](docs/turbo56k.md#omegaterm-mucsufli-extension).
 3. Pictures reuse directory RAM, including temporary edits. Hang up with **Commodore+F1** when ready. Press **F7** in the local menu to bring the list back without restarting the client. **RETURN** still redials the last address.
 
 The viewer pauses socket I/O while displaying a picture. The server can time out during a long pause. A memory transfer over `$1000–$1FFF` disables the viewer until the next PRG load. Run any downloaded program before opening a picture.
