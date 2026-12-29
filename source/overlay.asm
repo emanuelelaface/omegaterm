@@ -7,7 +7,11 @@ diskBytes = $0600
 !if bsend+8 > $0900+diskBytes { !error "Disk overlay outgrew backup" }
 overlayKind !byte 0
 loadMenu
-    +Move Menu,pcmRing,Menu+menuBytes
+    jsr resumeBook           ; interrupted image read or local escape
+    lda muRetired
+    beq +
+    jsr muOff
++   +Move Menu,pcmRing,Menu+menuBytes
     lda #1
     sta overlayKind
     +Move menuImage,Menu,menuImageEnd

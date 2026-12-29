@@ -1,10 +1,11 @@
 import {Screen, word} from './screen.mjs'
+import {SIZE as MUC_SIZE, renderMuc} from './mucsufli.mjs'
 
 // Parameter counts double as the $A3 feature table. Unassigned commands
 // are unsupported. $A1 consumes legacy speech text until screen selection.
 const parameters = new Map()
 for (const [first, row] of [
-  [0x80,[2,1,2,0,0,25,0]], [0x90,[3,2,3]], [0x98,[0,2,5,9,10,9,5]],
+  [0x80,[2,1,2,0,0,25,0]], [0x90,[3,2,3,4]], [0x98,[0,2,5,9,10,9,5]],
   [0xa0,[0,0,0,1,1]], [0xb0,[2,2,1,2,0,2,1,1]]
 ]) row.forEach((v,i)=>parameters.set(first+i,v))
 
@@ -105,11 +106,22 @@ export class Terminal {
         break
       case 0x85: this.order=p.every(v=>v<25) ? p : defaultOrder(); break
       case 0x86: this.startFile(); break
+      // Private OmegaTerm experiment. $93 version, view, size lo/hi, data.
+      // Consume even unsupported packets by their declared length.
+      case 0x93:
+        this.read(word(p,2),data=>{
+          if (p[0]!==1 || p[1]>3 || data.length!==MUC_SIZE || data.subarray(0,14).some(c=>c>15)) {
+            this.io.notice?.('Skipped invalid MUCSUFLI picture')
+            return
+          }
+          s.showMuc(renderMuc(data,{phase:[-1,-1,0,1][p[1]],pal:p[1]===0}))
+        })
+        break
       case 0xa0: case 0xa1: this.speech=op===0xa1; this.state='text'; break
       case 0xa2: this.answer(...id); break
       case 0xa3: this.answer(p[0]===0xa1 ? 128 : parameters.get(p[0]) ?? 128); break
       case 0xa4: {
-        const info=[[0],[s.cols,25],[0],[64,0],[0,0],[0],[0,17]][p[0]] || []
+        const info=[[0],[s.cols,25],[0],[64,0],[0,0],[0x80],[0,17]][p[0]] || []
         this.answer(info.length,...info)
         break
       }

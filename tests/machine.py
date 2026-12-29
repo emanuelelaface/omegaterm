@@ -71,6 +71,11 @@ class Bus:
         self.disk = bytearray()
         self.output = 0
         self.file_calls = []
+        self.iec_files = {}
+        self.iec_requests = []
+        self.iec_input = deque()
+        self.filename = b''
+        self.device = self.secondary = 0
         self.keys = deque()
         self.fakeDrive = False
         self.keypress = False
@@ -220,11 +225,34 @@ class Bus:
             r[0x90] = 0 if self.fakeDrive and r[LABEL['probeDev']] == 8 else 128
         elif pc == 0xffba:
             r[0xb8] = c.a
+            self.device, self.secondary = c.x, c.y
         elif pc == 0xffbd:
-            pass
+            address = c.x + 256*c.y
+            self.filename = bytes(r[address:address+c.a])
         elif pc == 0xffc0:
             r[0x90] = 0
             c.p &= ~1
+            if self.filename.endswith(b',S,R'):
+                self.iec_requests.append((self.device, self.filename, self.secondary))
+                data = self.iec_files.get((self.device, self.filename[:-4]))
+                if data is None:
+                    r[0x90] = 128
+                    c.p |= 1
+                else:
+                    self.iec_input = deque(data)
+        elif pc == 0xffc6:
+            assert c.x == r[0xb8] == 2 and self.secondary == 2
+            c.p &= ~1
+        elif pc == 0xffcf:
+            if self.iec_input:
+                c.a = self.iec_input.popleft()
+                c.p &= ~1
+                r[0x90] = 0 if self.iec_input else 64
+            else:
+                c.a = 0
+                c.p |= 1
+                r[0x90] = 2
+            c.FlagsNZ(c.a)
         elif pc == 0xffc9:
             self.output = c.x
             c.p = (c.p | 2) & ~1

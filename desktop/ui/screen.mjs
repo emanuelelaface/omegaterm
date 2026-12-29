@@ -1,4 +1,5 @@
 import {fonts} from './font.mjs'
+import {WIDTH as MUC_W, HEIGHT as MUC_H} from './mucsufli.mjs'
 
 export const colors = [
   '#000000','#ffffff','#a34141','#83d9d4','#b657b8','#68b64e','#3831a2','#e1e665',
@@ -18,6 +19,7 @@ export class Screen {
     this.bitmap = this.ram.subarray(0x2000, 0x2000+8000)
     this.chars = cols === 40 ? this.matrix : new Uint8Array(2000)
     this.inks = cols === 40 ? this.color : new Uint8Array(2000)
+    this.mucScreen = null
     this.pens = [0,1,2,3]
     this.bg = this.border = this.topBg = this.mode = this.split = 0
     this.cursor = this.mixed = true
@@ -104,7 +106,25 @@ export class Screen {
       }
     }
   }
+  // The new image is independent of the C64 RAM model and the text page.
+  showMuc(bytes) {
+    const src=new Uint32Array(bytes.buffer,bytes.byteOffset,MUC_W*MUC_H)
+    const scale=this.cols/40, stride=320*scale
+    const frame=new Uint32Array(stride*200).fill(0xff000000)
+    for (let y=0;y<MUC_H;y++) {
+      let j=(y+(200-MUC_H)/2)*stride+(320-MUC_W)*scale/2
+      for (let x=0;x<MUC_W;x++) {
+        const color=src[y*MUC_W+x]
+        frame[j++]=color
+        if (scale===2) frame[j++]=color
+      }
+    }
+    this.mucScreen=frame
+    this.split=this.border=0
+    this.mode=3
+  }
   display(op,p) {
+    if (op===0x90 || op===0x91 || op===0x92 || op===0xb3) this.mucScreen=null
     switch (op) {
       case 0x90: case 0x91: case 0x92:
         this.mode=op-0x90
@@ -170,6 +190,7 @@ export class Screen {
     }
   }
   draw(op,p) {
+    if (this.mucScreen) return
     const pen=p[0], multi=this.mode===2
     if (op===0x98) {
       this.bitmap.fill(0)
@@ -217,6 +238,7 @@ export class Screen {
   }
   // The target is a 320x200 or 640x200 ImageData viewed as Uint32 pixels.
   paint(target, blink) {
+    if (this.mucScreen) { target.set(this.mucScreen); return }
     const scale=this.cols/40, font=fonts[+this.mixed]
     let out=0
     for(let y=0;y<200;y++) {

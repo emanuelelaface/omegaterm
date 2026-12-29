@@ -25,4 +25,10 @@ Thanks to Microtown BBS for maintaining the [Commodore 64 BBS List](https://www.
 
 Edit [boards.csv](boards.csv) and run `make disk`. Each row contains a group, a display name of up to 27 characters, and a host with a decimal port. The complete address can use up to 35 characters. For a reproducible build, the disk generator reads the local CSV without downloading anything. Group sizes are defined in [tools/catalog.py](../tools/catalog.py) and [source/directory.asm](../source/directory.asm).
 
-The PRG embeds 160 fixed 64-byte records. The address uses 36 bytes and the name uses the next 28. Both fields are uppercase, zero-terminated and padded with zeros. An unused record is all zeros. The disk image contains only the same PRG. On the C64, F3 edits the copy in RAM for the current run.
+## OMEGA.BOOK
+
+The C64 PRG starts with empty slots. On the [D64](../build/omegaterm.d64), `OMEGATERM` is the bootable PRG and [OMEGA.BOOK](../build/OMEGA.BOOK) is a separate **SEQ** file. The file format matches the earlier disk-based OmegaTerm directory. Press **F7** at the local dialer to read it. **D** cycles drives 8–15. **F1** and **RETURN** work without the disk. Use F7 again after a MUCSUFLI session.
+
+The file is exactly **10,240 bytes**, with no PRG load address or header. Each of the 160 records occupies 64 bytes. A record holds a 36-byte address field followed by a 28-byte display name. Both are uppercase ASCII terminated by zero and padded with zeros. An unused record contains 64 zeros. The editor changes the RAM copy. To make a permanent change, edit the CSV and run `make disk`. This also regenerates `build/OMEGA.BOOK` for transfer to another disk. The standalone PRG does not depend on the CSV.
+
+OmegaTerm Desktop continues to read the CSV and stores personal edits in its local profile.

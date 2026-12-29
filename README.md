@@ -6,13 +6,13 @@ OmegaTerm uses the Ultimate’s native TCP stack through the Ultimate Command In
 
 [**OmegaTerm Desktop for Windows, macOS and Linux**](desktop/README.md)
 
-[**Standalone PRG**](build/omegaterm.prg) · [**D64 disk image**](build/omegaterm.d64) · [**BBS directory**](directory/README.md) · [**MIT license**](LICENSE)
+[**Standalone PRG**](build/omegaterm.prg) · [**D64 disk image**](build/omegaterm.d64) · [**OMEGA.BOOK**](build/OMEGA.BOOK) · [**Directory format**](directory/README.md) · [**MIT license**](LICENSE)
 
 ## First connection
 
 1. Enable **Command Interface** on the Ultimate and confirm it has an IP address and working DNS.
 2. Run `omegaterm.prg` directly, or mount `omegaterm.d64` on drive 8 and use the BASIC commands below.
-3. Press **1** to call **Omega 64 BBS** on the first page, or **S** to find another board. To dial manually, press **F1**, type a host or IP address with an optional port, then press **RETURN**. The default port is 6400.
+3. For the BBS list, leave the D64 mounted and press **F7**. Press **1** on the first page to call Omega 64 BBS, or **S** to search. To dial manually, press **F1**, type a host or IP address with an optional port, then press **RETURN**. The default port is 6400.
 4. If RetroBBS asks for BACKSPACE, press **INST/DEL** without SHIFT.
 5. Hold **Commodore+F1** to hang up and return to the menu, even during a stalled socket read. Press **RETURN** to redial.
 
@@ -23,14 +23,16 @@ RUN
 
 Use a raw TCP port for PETSCII and Turbo56K. OmegaTerm treats `$FF` as a command marker. It does not negotiate Telnet, escape IAC bytes, render ANSI, or provide TLS encryption.
 
-## Built-in BBS directory
+## Load the BBS directory from disk
 
-The standalone PRG includes the entire directory. The D64 contains one file, `OMEGATERM`, identical to the standalone PRG. You can browse and dial immediately after loading either version.
+The C64 starts with 160 empty slots. **F1** works without a disk. The [D64](build/omegaterm.d64) contains the same standalone `OMEGATERM` PRG and a separate **OMEGA.BOOK** sequential file. Press **F7** in the local menu whenever you want to load or reload the list. Use **D** to select a drive from 8 through 15. To use your own floppy, copy the file as a **SEQ** file with its original name.
 
-The 32 pages hold **160 slots** with [116 preloaded destinations](directory/boards.csv) from [C64 BBS List](https://www.c64bbslist.com/) and [SolidState](https://solidstate.com.ar/bbsstatus/). Separate groups keep RetroBBS, C64, other PETSCII systems, Amiga boards and reported connection issues easy to browse. An entry can be offline or require another terminal protocol. Check [sources and corrections](directory/README.md) for details.
+The supplied file fills 32 pages with [116 destinations](directory/boards.csv) from [C64 BBS List](https://www.c64bbslist.com/) and [SolidState](https://solidstate.com.ar/bbsstatus/). Separate groups keep RetroBBS, C64, other PETSCII systems, Amiga boards and reported connection issues easy to browse. An entry can be offline or require another terminal protocol. Check [sources and corrections](directory/README.md) for details.
 
 | Key | From the menu |
 |---|---|
+| **F7** or **L** | Load OMEGA.BOOK from the selected drive |
+| **D** | Select the next drive, wrapping from 15 to 8 |
 | **1–5** | Dial the matching numbered entry on this page |
 | **+ / −** or **cursor right / left** | Move one page, wrapping at either end |
 | **SPACE** | Jump to the next group |
@@ -39,9 +41,19 @@ The 32 pages hold **160 slots** with [116 preloaded destinations](directory/boar
 | **F3**, then **1–5** | Replace the address and optionally change the name. An empty address clears the slot. RUN/STOP cancels editing |
 | **C** | Toggle 40/80 columns before dialing |
 
-**F3 edits are temporary.** They stay in RAM between calls. Reloading OmegaTerm restores the built-in entries. To customize the defaults, edit the [directory CSV](directory/boards.csv) and [rebuild](#build-and-test).
+**F3 edits are temporary.** They survive ordinary calls. F7 asks before replacing edited entries and checks the entire file before updating RAM. A failed read leaves the current list intact. To customize the disk permanently, edit [boards.csv](directory/boards.csv) and run `make disk`. The client reads the disk without writing to it.
 
-**Memory downloads.** A Turbo56K transfer touching `$4D00–$7FFF` releases the directory so the downloaded program can use that RAM. F1 and RETURN still let you connect and redial. A transfer touching `$8000–$BFFF` releases the 80-column display. Exiting to BASIC releases both areas. Run or save the downloaded program before loading OmegaTerm again. `SYS 49152` alone restarts the manual dialer.
+**Memory downloads.** A transfer into `$4D00–$7FFF` releases the directory for the incoming program. A transfer into `$8000–$BFFF` releases the wide display and the scratch space for F7. Manual dialing and redial still work. Save or run the program before reloading OmegaTerm. Returning to BASIC releases both areas. `SYS 49152` alone restarts the manual dialer.
+
+## MUCSUFLI gallery
+
+OmegaTerm supports an experimental full-screen picture extension for compatible PET64 servers. Use **PAL at normal speed** on a C64 with the Ultimate Command Interface. The viewer fits in 64 KiB with the REU disabled. A compatible server supplies the image data. On NTSC the Side 4 plugin can offer Koala instead.
+
+1. Open **Side 4 MUCSUFLI** on a server that provides the gallery. Select **1–4**. The C64 border changes from blue to light blue halfway through reception.
+2. Use **SPACE** for the next image, **M** for Koala, **V** to cycle views and **Q** to return to the BBS. The PAL viewer alternates two 280×184 fields. Views A and B hold a single field to reduce flicker. The desktop client can blend both fields in software.
+3. Pictures reuse directory RAM, including temporary edits. Hang up with **Commodore+F1** when ready. Press **F7** in the local menu to bring the list back without restarting the client. **RETURN** still redials the last address.
+
+The viewer pauses socket I/O while displaying a picture. The server can time out during a long pause. A memory transfer over `$1000–$1FFF` disables the viewer until the next PRG load. Run any downloaded program before opening a picture.
 
 ## Select 40 or 80 columns
 
@@ -148,6 +160,8 @@ Native UCI bypasses the 38,400-baud SwiftLink limit. Actual throughput depends o
 | SKIPPED BAD BLOCK - M | A memory transfer targeted a protected area. A red border warns that the block was skipped. Do not run that download |
 | SKIPPED BAD BLOCK - S | An invalid SID frame or register table was rejected |
 | SKIPPED BAD BLOCK - D | A disk block exceeded 256 bytes. The local file may be incomplete |
+| CHECK DRIVE OR OMEGA.BOOK | Verify the drive number, mounted disk, SEQ filename and [record format](directory/README.md). Press F7 to retry |
+| PROGRAM IN RAM - RELOAD OMEGATERM | A RAM download owns the temporary file buffer. Save or run it first |
 | RELOAD OMEGATERM FOR THE BBS DIRECTORY | Reload the PRG after leaving BASIC or receiving a program into the directory’s RAM |
 | Garbled screen just after connecting | Check that the BBS port accepts raw TCP with PETSCII and Turbo56K |
 | Delay on the first keystroke | Some firmware versions take tens of milliseconds to finish an empty read |
@@ -169,7 +183,7 @@ These codes are generated by OmegaTerm. Messages beginning with **UCI ERROR** fo
 
 ## Build and test
 
-The ready-to-run files are in `build/`. To rebuild the PRG, use Python 3.10+, ACME 0.97 and GNU Make from the directory containing this README.
+The ready-to-run files are in `build/`. To rebuild the PRG, use ACME 0.97 and GNU Make from the directory containing this README.
 
 ```sh
 make clean
@@ -195,3 +209,5 @@ See the [implementation notes](docs/implementation.md) and [Turbo56K protocol re
 OmegaTerm is maintained by [emanuelelaface](https://github.com/emanuelelaface). It is based on [Retroterm](https://github.com/retrocomputacion/retroterm) by Jorge Castillo and Pablo Roldán. The upstream revision used for this port is `0d5479b28126868fcc5ac716855790625d7c2b38`. The [MIT license](LICENSE) preserves their copyright notice and accompanies the PRG.
 
 The Ultimate Command Interface specifications and the UltimateTerm example in `ultimateii-dos-lib` by Scott Hutter and Francesco Sblendorio informed the native transport. The C64 client is written in 6502 assembly. Thanks to Microtown BBS and SolidState for the [public directory sources](directory/README.md).
+
+The PAL display timing and layout tables in `source/muc_raster.asm` and `source/muc_layout.asm` are adapted from the Algorithm / Algotech D2S2 slideshow, file 00. Credit for the original sequence and artwork belongs to the demo authors. The server plugin, demo disks and slide data are distributed separately.

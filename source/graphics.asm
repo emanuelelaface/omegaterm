@@ -980,8 +980,8 @@ _RESULT	!32		$00000000		; Result
 ;  * from "Graphics Gems", Academic Press, 1990
 ;-------------------------------------------------------
 
-work_buffer	=	$1000
-buffer_end 	=	work_buffer + $1000 - $05
+work_buffer = $4000
+buffer_end 	=	work_buffer + $0d00 - $05
 
 stack_ptr	= $61	; stack pointer
 l0			= $63

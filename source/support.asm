@@ -116,6 +116,7 @@ pickNative
 ; Retire only the regions that a validated, nonempty block will overwrite.
 ; Color RAM is above both regions. blockEnd points past the last byte.
 reserveBlock
+    jsr muProtect
     lda BLOCKPTR+1
     cmp #$c0
     bcs +

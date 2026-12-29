@@ -57,6 +57,19 @@ $FF $91 $00 $06 $FE
 
 <br>
 
+### OmegaTerm MUCSUFLI extension
+
+This experimental command is specific to compatible OmegaTerm clients and servers. Check for both `$A3 $93` returning `$04` and `$A4 $05` returning `$01 $80` before sending it. The terminal ID alone cannot distinguish builds.
+
+| Bytes | Meaning |
+|---|---|
+| `FF 93 01 vv 3E 7A` | Command mode, opcode, format 1, view and little-endian payload length 31,294 |
+| 14 bytes | Seven VIC-II color indices per field, each from 0 to 15 |
+| 184 × 170 bytes | Rows in order 91, 92, 90, 93 and so on outwards. Each row has 35 attribute bytes per field, 35 bitmap bytes per field and 15 sprite bytes per field |
+| `FE` | End of command mode |
+
+The first two views alternate fields on PAL hardware. Desktop blends the fields with an approximate PAL filter for view 0 and without it for view 1. Views 2 and 3 select field A and B respectively. Inside the declared payload, `FF` and `FE` are ordinary data bytes. After the payload the server waits for a key before sending further commands.
+
 ### Drawing Primitives
 
 | Hex | Dec | Description
@@ -217,6 +230,8 @@ In addition to Hires and Multicolour
 |:---:|:---
 | 0 | FLI
 | 1 | AFLI
+| 7 | MUCSUFLI, private OmegaTerm extension |
+
 ###### C128:
 
 In addition to Hires and Multicolour

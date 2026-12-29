@@ -78,6 +78,7 @@ ExitPrg
     lda #$40
     sta columns
     sta directoryReleased
+    sta muRetired
     lda $2d
     sta $31
     sta $2f
@@ -329,6 +330,9 @@ CmdB4
     jsr SendBuffer
     jmp CmdFE
 
+Cmd93
+    jsr bulkStart
+    jmp muHeader
 Cmd82
     jsr GetParam
     tay

@@ -20,7 +20,17 @@ Boot
     +Move _CODESTART_,CODESTART,_ENDOFCODE_
     +Move _EXTRACODE_,EXTRACODE,_EXTRAEND_
     +Move _SHADOWCODE_,SHADOWCODE,_ENDSHADOW_
-    +Move _FONT1_,wideMixed,_FONT1END_
+    +Move _DIRECTORY_,directoryCode,_DIREND_
+    +Move _MUC_,muRaster,_MUCEND_
+    +Move _GUARD_,muHeader,_GUARDEND_
+    lda $02a6
+    cmp #1
+    bne +
+    lda #4
+    sta CmdParTable+$13
+    lda #$80
+    sta _sub5+1
++   +Move _FONT1_,wideMixed,_FONT1END_
     +Move _WIDESTART_,wideUpper,_WIDEEND_
     +EnKernal a
     cli
@@ -31,6 +41,7 @@ Boot
     sta $2d
     lda #8
     sta $2e
+    jsr resetBook
     jsr DetectDrives
     jmp CODESTART
 
@@ -104,6 +115,7 @@ menuImage
 !src "dialer.asm"
 }
 menuImageEnd
+!src "book_swap.asm"
 ; A redial updates this field directly in the saved menu image.
 lastSaved = menuImage+(address-Menu)
 ENDSHADOW
@@ -144,17 +156,31 @@ wideEnd
 !if wideEnd > $a000 { !error "Wide code overlaps bitmap" }
 }
 _WIDEEND_
+!if wideEnd > $9d00 { !error "Wide code in viewer staging" }
+!if EXTRAEND > $f300 { !error "Terminal code in viewer staging" }
+!if ENDSHADOW > $dc00 { !error "Menu code in viewer staging" }
+_GUARD_
+!pseudopc $ff80 {
+!src "muc_guard.asm"
+!if rxBase+packetSize > muHeader { !error "RX overlaps the MUCSUFLI guard" }
+!if * > $fffa { !error "Guard overlaps vectors" }
+}
+_GUARDEND_
 !if _WIDEEND_ > $8000 { !error "Loader overlaps wide relocation" }
-; Below the optional renderer, keep the directory and its data resident.
-; No 6502 code in this range is called after a program download reuses it.
-!if * > directoryBase { !error "Loader overlaps directory" }
-!fill directoryBase-*,0
+_DIRECTORY_
+!pseudopc directoryCode {
 !src "directory.asm"
+!src "book_disk.asm"
 directoryEnd
-!if * > catalog { !error "Directory code overlaps records" }
-!fill catalog-*,0
-!src "build/catalog.inc"
-!if * != $8000 { !error "Wrong embedded directory length" }
+}
+_DIREND_
+!if directoryEnd > $8000 { !error "Directory overlaps wide font" }
+!if directoryEnd-directoryCode > bookCapacity { !error "Directory exceeds picture backup" }
 ; Keep the original copyright and MIT grant with the standalone binary.
 !bin "LICENSE"
-!if * > $a000 { !error "Loader image exceeds BASIC space" }
+_MUC_
+!pseudopc $1000 {
+!src "muc.asm"
+}
+_MUCEND_
+!if * > directoryCode { !error "Directory relocation would overwrite the loader" }

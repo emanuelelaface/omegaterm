@@ -19,6 +19,10 @@ These are community builds. Windows packages have no publisher signature. macOS 
 
 This is unencrypted raw TCP. Use a dedicated BBS password. There is no TLS, ANSI emulation, Telnet option negotiation or IAC escaping. The 116 preloaded destinations include hosts reported offline and hosts that use other protocols. Inclusion does not establish that a board is reachable or compatible. The directory is bundled from [the C64 snapshot](https://github.com/emanuelelaface/omegaterm/tree/main/directory) with thanks to Microtown BBS and SolidState.
 
+## MUCSUFLI pictures
+
+A compatible PET64 server can send both 280×184 fields using the [OmegaTerm picture extension](../docs/turbo56k.md#omegaterm-mucsufli-extension). In the Side 4 gallery use **1–4** to select an image, **M** for Koala, **V** to compare the filtered blend, unfiltered blend and individual fields, and **Q** to leave. The desktop decoder works at either terminal width. It keeps picture data separate from text and bitmap RAM. It approximates the PAL display in software.
+
 ## Controls
 
 | Key | Action |

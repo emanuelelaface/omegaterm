@@ -1,4 +1,4 @@
-; Built-in BBS directory. Five 64-byte records per page, editable in RAM.
+; Disk-backed directory. Five 64-byte records per page, editable in RAM.
 ; This code must not run after BASIC or a download takes over $4d00-$7fff.
 ; Keep the five two-line entries vertically centered between header and footer.
 firstEntryRow = 3+(commandRow-3-10)/2
@@ -66,6 +66,7 @@ renderDirectory
 +   lda #0
     jsr PRNINT
     +MenuOut pageTotal
+    jsr bookControls
     +SetCursor 0,firstEntryRow
     lda #0
     sta entry
@@ -122,6 +123,15 @@ directoryKeys
     !text $9f,"S",$05," FIND      ",$9f,"N",$05," NEXT       ",$9f,"HOME",$05," TOP",0
 
 directoryKey
+    cmp #$88                ; F7
+    beq +
+    cmp #'L'
+    bne ++
++   jmp loadBook
+++  cmp #'D'
+    bne +
+    jmp changeDrive
++
     cmp #'+'
     beq nextDirPage
     cmp #$1d
@@ -240,6 +250,8 @@ copyLabel
     dex
     bpl -
 edited
+    lda #1
+    sta bookDirty
     lda #$ff
     sta matchNo
 abandonEdit

@@ -39,9 +39,17 @@ Writes preserve embedded zero bytes. A partial write resumes at the first unsent
 
 `source/directory.asm` draws the menu in standard C64 text. Each group starts on a page boundary. An index is five times the zero-based page plus the zero-based key position. Every record spans 64 bytes. See the [directory format](../directory/README.md). Search scans the two zero-terminated fields with wraparound. Only a dial key or an explicit connect or redial operation opens a socket.
 
-`tools/catalog.py` validates the CSV and generates a temporary assembly include. ACME embeds the records at `$5800–$7FFF` in the standalone PRG. `tools/disk.py` writes this PRG as the only file on the D64 and verifies its contents. Directory operations never open a file. Edits affect only RAM and survive disconnects.
+`tools/catalog.py` produces the 10,240-byte `build/OMEGA.BOOK` from the CSV. `tools/disk.py` checks the PRG and SEQ file types, order and contents. The separate PRG target needs only ACME and Make. At startup the loader relocates the directory code to `$7500` and clears the 160 slots. The only initial IEC traffic is the existing drive probe.
 
-Before a valid memory block overwrites any part of `$4D00–$7FFF`, the resident code sets `directoryReleased`. After that, the menu bypasses all directory code. Manual connection and redial remain available. The last address lives inside the menu image under I/O. A transfer confined to the wide display area leaves the directory available. Returning to BASIC releases both areas. Reloading the PRG restores them.
+F7 opens `OMEGA.BOOK,S,R` on logical file 2, secondary address 2. `source/book_disk.asm` stages the incoming bytes in `$8800–$8FFF` and `$A000–$BFFF` while the wide screen is idle. It checks field endings and character ranges, requires EOI exactly on byte 10,240 and validates populated addresses through the dialer parser. Only then does it replace the active book. The routine closes the channel on success or error. A RAM download taking over bank 2 disables the staging path.
+
+`directoryReleased` is zero while the menu can use the book. A transfer into `$4D00–$7FFF` sets it to 1. Returning to BASIC sets it to `$40`. Both states leave manual connection and redial available. The last address lives in the saved menu image under I/O.
+
+## Private PAL picture command
+
+The [$93 extension](turbo56k.md#omegaterm-mucsufli-extension) keeps the original terminal ID. The resident guard in `source/muc_guard.asm` validates the header and consumes rejected packets by length. A RAM transfer overlapping the viewer disables its capability flags. The two display fields share RAM with the terminal, the offline directory and the temporary wide display. `source/muc.asm` uses page and fragment swaps so UCI remains usable while bytes arrive. The 6510 raster routine takes over only after the whole image arrives. CIA1 timer B aligns the raster while CIA2 timer B stays assigned to the network.
+
+Before reception overwrites the directory, `source/book_swap.asm` sets `directoryReleased` to 2 and preserves the menu code and file reader in 24-byte gaps between VIC-II fetches and the terminal backup. The same exchange restores the code on a normal exit, a local escape or an interrupted read. The records are cleared. F7 can now load another list. The drive number and last address survive. The disk file supplies only records.
 
 ## Local escape and recovery
 
@@ -78,6 +86,8 @@ For a validated memory block overlapping bank 2, `reserveBlock` restores the sta
 | `$A2` | One 24-byte write with the 22-byte space-padded ID `RTOMEGATERM 1.0 UCI` and version bytes `00 08` |
 | `$A4 01` | `02 28 19` for 40×25 or `02 50 19` for 80×25 |
 | `$A4 02` | `01 00` reports a network connection |
+| `$A3 93` | `04` when the viewer is available, otherwise `80` |
+| `$A4 05` | `01 80` with the picture extension, otherwise `01 00` |
 | `$A4 06` | `02 00 11` reports one SID and 4-bit mono PCM in the fixed 11 kHz rate class |
 
 The C64 identifier lets RetroBBS select PET64. The terminal accepts the speech output command for compatibility and discards speech data until the stream switches back to the screen.
@@ -94,10 +104,11 @@ The C64 identifier lets RetroBBS select PET64. The terminal accepts the speech o
 | `$0801` | BASIC loader and start address for received BASIC programs |
 | `$0900–$0EFF` | CRC tables and temporary disk save code |
 | `$0B00` | Start of the offline menu overlay. Its previous contents are saved and restored |
-| `$1000–$1FFF` | Workspace for OmegaTerm's graphics fill routine during a session |
+| `$1000–$1FFF` | PAL raster code, picture decoder and lookup tables |
 | `$2000–$3FFF` | Bitmap |
-| `$4D00–$57FF` | Optional directory code and input workspace |
-| `$5800–$7FFF` | 160 directory records |
+| `$4000–$4CFF` | Flood-fill workspace, 3328 bytes |
+| `$4D00–$74FF` | 160 directory records |
+| `$7500–$7FFF` | Offline directory, search and file reader |
 | `$8000–$83FF` | Wide mixed-case font |
 | `$8400–$87E7` | Wide screen attributes, one byte per adjacent pair |
 | `$8800–$8FCF` | Wide character codes, 80 per row |
@@ -109,6 +120,7 @@ The C64 identifier lets RetroBBS select PET64. The terminal accepts the speech o
 | `$E000–$F3FF` | Audio, graphics, block transfers and support routines |
 | `$F400–$FBFF` | PCM queue or temporary backup of low RAM while the menu or disk overlay is active |
 | `$FC00–$FF7B` | Receive buffer |
+| `$FF80–$FFF9` | Resident picture command guard |
 | `$FFFA–$FFFF` | Interrupt vectors in RAM |
 
 `build/omegaterm.sym` lists the actual addresses for this build. Assembly-time checks prevent sections, buffers and vectors from overlapping.
@@ -119,7 +131,9 @@ The C64 identifier lets RetroBBS select PET64. The terminal accepts the speech o
 
 `tests/test_wide.py` checks mode selection and redial, edge wrapping, cursor visibility, character sets, editing, windows, bidirectional scrolling, a one-row window, mixed graphics and text, disk and audio return, memory reuse and local escape. It reconstructs the expected bitmap from the character codes and tests all 8,000 bytes. The TCP tests drive the width diagnostic in both modes and verify a 16,000-byte picture transfer while wide text remains on screen.
 
-`tests/test_directory.py` checks the single PRG on the disk against the standalone build and its embedded directory against the CSV. It feeds every populated record to the 6510 address parser and checks paging, search, temporary edits, file access and safe reuse of directory memory. The test bus rejects accesses to common SwiftLink addresses. It models only the hardware behavior the suite uses. It omits electrical bus behavior, exact VIC-II bus contention and the cartridge's actual firmware. Raster splits, PAL/NTSC timing, disk I/O, audio and live RetroBBS interaction still need physical testing. The original intermittent disconnect on Ultimate II+ firmware 3.15 (125) has no confirmed hardware diagnosis.
+`tests/test_directory.py` checks the PRG and SEQ files independently against the standalone build and CSV. It feeds every populated record to the 6510 address parser and checks paging, search, temporary edits, file access and safe reuse of directory memory. The test bus rejects accesses to common SwiftLink addresses. It models only the hardware behavior the suite uses. It omits electrical bus behavior, exact VIC-II bus contention and the cartridge's actual firmware. Raster splits, PAL/NTSC timing, disk I/O, audio and live RetroBBS interaction still need physical testing. The original intermittent disconnect on Ultimate II+ firmware 3.15 (125) has no confirmed hardware diagnosis.
+
+`tests/test_muc.py` uses synthetic, fragmented images to check both fields, the keyboard, return to the terminal, interrupted reception and subsequent F7 reload. It skips VIC-II raster timing. The PAL viewer has also been checked separately in VICE x64sc with the REU disabled. Physical hardware and live Ultimate firmware remain unverified.
 
 For a first hardware check, run the [text stability test](../README.md#test-intermittent-text-disconnects-on-your-lan) and the [LAN speed test](../README.md#measure-transfer-speed-on-your-lan). Then connect to RetroBBS, verify PET64 identification, display a multicolor picture, transfer a file and try audio playback. If a problem occurs, record the hardware model, firmware version, video standard, operation and exact UCI message.
 

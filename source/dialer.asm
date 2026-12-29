@@ -27,7 +27,7 @@ Redraw
     jsr renderDirectory
     jmp menuControls
 manualOnly
-    ; BASIC or a downloaded program owns the directory's RAM.
+    ; BASIC or a downloaded program owns the directory RAM.
     +MenuOut reloadHint
     +SetCursor 0,commandRow+1
     +MenuOut connectKey
@@ -169,7 +169,16 @@ rememberAddress
     rts
 promptRow
     +SetCursor 0,promptTop
-    +MenuOut spaces
+    ldx #3
+-   ldy #39
+    lda #32
+--  jsr CHROUT
+    dey
+    bne --
+    lda #13
+    jsr CHROUT
+    dex
+    bne -
     +SetCursor 0,promptTop
     rts
 
@@ -463,7 +472,7 @@ firstDigit !byte 0
 dots       !byte 0
 
 otBanner
-    !text $93,$9f,$12," OMEGATERM ",$92,"  1.0   ",$05,"ULTIMATE II+ TCP/IP",13
+    !text $93,$9f,$12," OMEGATERM ",$92,"  MUC   ",$05,"ULTIMATE II+ TCP/IP",13
     !text $9a,"By EMANUELE LAFACE    TURBO56K 0.8 UCI",13,$9e,0
 reloadHint  !text 13,$9f,"RELOAD OMEGATERM FOR THE BBS DIRECTORY",0
 connectKey  !text $9f,"F1",$05," CONNECT",0
@@ -491,12 +500,6 @@ tryAgain    !text 13,$05,"RETURN  RECONNECT",0
 skipped     !text $96,"SKIPPED BAD BLOCK - ",0
 fail        !text $96,"UCI ERROR ",0
 unknownHost !text " - HOST NOT FOUND",13,$05,"F1  TRY AGAIN WITH IP:PORT",0
-spaces      !fill 39,32
-            !byte 13
-            !fill 39,32
-            !byte 13
-            !fill 39,32
-            !byte 0
 used        !byte 0
 port        !word 0
 twice       !word 0

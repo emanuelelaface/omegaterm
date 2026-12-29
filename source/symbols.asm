@@ -64,7 +64,13 @@ packetSize = 892
 netPtr = $f7   ; UCI copy pointer. Never use $fb-$fe (download CRC and length).
 srcPtr = $f9
 directoryBase = $4d00
-catalog = $5800
+catalog = directoryBase
+directoryCode = catalog + 160*64
+CHKIN = $ffc6
+CHRIN = $ffcf
+muH = $67
+muHow = $68
+muRetired = $c00e
 directoryReleased = $c00c   ; resident workspace, initially zero
 slotSize = 36
 !if rxBase+packetSize > $fffa { !error "RX overlaps interrupt vectors" }

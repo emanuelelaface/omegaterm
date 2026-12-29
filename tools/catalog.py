@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the offline CSV and generate an ACME include for the embedded directory."""
+"""Validate the offline CSV and write the standalone OMEGA.BOOK sequential file."""
 import csv
 from pathlib import Path
 import re
@@ -36,6 +36,6 @@ def build(source=ROOT/'directory'/'boards.csv'):
     return bytes(data)
 
 if __name__ == '__main__':
-    data = build()
-    for pos in range(0, len(data), SIZE):
-        print('!hex', data[pos:pos+SIZE].hex())
+    dest = ROOT / 'build' / 'OMEGA.BOOK'
+    dest.parent.mkdir(exist_ok=True)
+    dest.write_bytes(build())
