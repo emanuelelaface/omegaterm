@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the offline CSV and write the standalone OMEGA.BOOK sequential file."""
+"""Validate the offline CSV and return the directory bytes for the D64."""
 import csv
 from pathlib import Path
 import re
@@ -34,8 +34,3 @@ def build(source=ROOT/'directory'/'boards.csv'):
             free[group] += 1
             data[offset:offset+SIZE] = address.encode('ascii').ljust(36,b'\0') + name.encode('ascii').ljust(28,b'\0')
     return bytes(data)
-
-if __name__ == '__main__':
-    dest = ROOT / 'build' / 'OMEGA.BOOK'
-    dest.parent.mkdir(exist_ok=True)
-    dest.write_bytes(build())

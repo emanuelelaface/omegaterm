@@ -1,4 +1,4 @@
-# OmegaTerm Desktop 1.0
+# OmegaTerm Desktop 1.0.1
 
 A PETSCII and Turbo56K 0.8 terminal by Emanuele Laface ([emanuelelaface](https://github.com/emanuelelaface)). The Electron main process opens a **direct TCP connection** from this computer to the BBS. No relay, browser extension, cartridge, ROM or serial adapter is required.
 
@@ -6,7 +6,7 @@ A PETSCII and Turbo56K 0.8 terminal by Emanuele Laface ([emanuelelaface](https:/
 
 - **Windows x64** — Extract the complete ZIP and open **OmegaTerm.exe**. Keep the executable, DLLs and resources together.
 - **macOS 13 or later** — Use the arm64 archive for Apple silicon or x64 for Intel. Extract it and open **OmegaTerm.app**.
-- **Linux x64** — Make the AppImage executable and launch it. A graphical session and support for Chromium sandboxing are required. On systems without FUSE, use the AppImage option `--appimage-extract-and-run` or run from source.
+- **Linux x64** — For this version, run from source. If you have an AppImage, make it executable and launch it. A graphical session and support for Chromium sandboxing are required. On systems without FUSE, use the AppImage option `--appimage-extract-and-run` or run from source.
 
 These are community builds. Windows packages have no publisher signature. macOS packages use an ad hoc signature and are not notarized. If your system blocks a build, use the source instructions below or a package signed by a publisher you trust.
 
@@ -70,7 +70,11 @@ npm run pack
 
 The Node tests cover the protocol, display, keyboard, directory, file blocks and audio. The smoke test opens a real Electron window with a temporary profile and a TCP listener on loopback. It checks persistence, IPC, a partial transfer, hang-up, redial and a refused connection. It needs a graphical desktop. The existing `tools/bench_server.py` at the repository root also works. Run it with `--columns` and dial `127.0.0.1:6400`.
 
-Packaging creates a portable application directory under `desktop/dist`. Move previous builds before rebuilding. To cross-package from an extracted, checksum-verified Electron ZIP, use `node pack.mjs /path/to/distribution win32 x64` or the corresponding platform and architecture. Use a Unix host to preserve symlinks for macOS. Mac packaging uses codesign on macOS and requires rcodesign on other hosts. Zip the Windows or macOS output, preserving symbolic links on macOS. Linux output is an AppDir suitable for appimagetool.
+From the **repository root**, `make desktop` builds and verifies the Windows x64, macOS arm64 and macOS x64 ZIPs in `build/`. It installs the locked npm dependencies, runs the Node tests and checks each Electron download against the SHA-256 hashes in the pinned npm package. Use Python 3.10+, Node.js 24, npm, Make, curl, zip and unzip on macOS or Linux. For macOS targets, install the Xcode command line tools on a Mac or set `RCODESIGN` to the path of `rcodesign` on Linux. For offline runtime downloads, point `ELECTRON_ZIP_DIR` at a directory containing the original Electron ZIPs.
+
+To package just one target, run `npm ci --ignore-scripts` and `npm test` in `desktop/`, then run `python3 tools/desktop.py Windows-x64`, `python3 tools/desktop.py macOS-arm64` or `python3 tools/desktop.py macOS-x64` from the repository root.
+
+The host-specific `npm run pack` command creates a portable application directory under `desktop/dist`. Move previous builds before rebuilding. To cross-package from an extracted, checksum-verified Electron ZIP, use `node pack.mjs /path/to/distribution win32 x64` or the corresponding platform and architecture. Use a Unix host to preserve symlinks for macOS. Mac packaging uses codesign on macOS and requires rcodesign on other hosts. Zip the Windows or macOS output, preserving symbolic links on macOS. Linux output is an AppDir suitable for appimagetool.
 
 ## License
 

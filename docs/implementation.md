@@ -39,7 +39,7 @@ Writes preserve embedded zero bytes. A partial write resumes at the first unsent
 
 `source/directory.asm` draws the menu in standard C64 text. Each group starts on a page boundary. An index is five times the zero-based page plus the zero-based key position. Every record spans 64 bytes. See the [directory format](../directory/README.md). Search scans the two zero-terminated fields with wraparound. Only a dial key or an explicit connect or redial operation opens a socket.
 
-`tools/catalog.py` produces the 10,240-byte `build/OMEGA.BOOK` from the CSV. `tools/disk.py` checks the PRG and SEQ file types, order and contents. The separate PRG target needs only ACME and Make. At startup the loader relocates the directory code to `$7500` and clears the 160 slots. The only initial IEC traffic is the existing drive probe.
+`tools/catalog.py` converts the CSV into 10,240 bytes in memory. `tools/disk.py` writes them as `OMEGA.BOOK` inside the D64, then checks the PRG and SEQ file types, order and contents. The separate PRG target needs only ACME and Make. At startup the loader relocates the directory code to `$7500` and clears the 160 slots. The only initial IEC traffic is the existing drive probe.
 
 F7 opens `OMEGA.BOOK,S,R` on logical file 2, secondary address 2. `source/book_disk.asm` stages the incoming bytes in `$8800–$8FFF` and `$A000–$BFFF` while the wide screen is idle. It checks field endings and character ranges, requires EOI exactly on byte 10,240 and validates populated addresses through the dialer parser. Only then does it replace the active book. The routine closes the channel on success or error. A RAM download taking over bank 2 disables the staging path.
 
@@ -123,7 +123,7 @@ The C64 identifier lets RetroBBS select PET64. The terminal accepts the speech o
 | `$FF80–$FFF9` | Resident picture command guard |
 | `$FFFA–$FFFF` | Interrupt vectors in RAM |
 
-`build/omegaterm.sym` lists the actual addresses for this build. Assembly-time checks prevent sections, buffers and vectors from overlapping.
+`.obj/omegaterm.sym` lists the actual addresses for this build. Assembly-time checks prevent sections, buffers and vectors from overlapping.
 
 ## Verification
 

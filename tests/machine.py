@@ -10,7 +10,7 @@ from py65.devices.mpu6502 import MPU
 
 ROOT = Path(__file__).resolve().parents[1]
 LABEL = {n: int(v, 16) for n, v in re.findall(
-    r'^\s*(\w+)\s*=\s*\$([a-fA-F0-9]+)', (ROOT/'build/omegaterm.sym').read_text(), re.M)}
+    r'^\s*(\w+)\s*=\s*\$([a-fA-F0-9]+)', (ROOT/'.obj/omegaterm.sym').read_text(), re.M)}
 ROM = os.environ.get('C64_ROM_DIR')
 PRG = (ROOT/'build/omegaterm.prg').read_bytes()
 

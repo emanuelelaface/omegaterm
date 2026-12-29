@@ -7,9 +7,10 @@ import catalog
 
 folder = Path(__file__).resolve().parents[1] / 'build'
 prg = (folder/'omegaterm.prg').read_bytes()
-book = (folder/'OMEGA.BOOK').read_bytes()
-if book != catalog.build() or len(book) != catalog.SLOTS * catalog.SIZE:
-    raise ValueError('Rebuild OMEGA.BOOK from the current directory CSV')
+# OMEGA.BOOK is an on-disk SEQ entry only. Build its records in memory.
+book = catalog.build()
+if len(book) != catalog.SLOTS * catalog.SIZE:
+    raise ValueError('Invalid directory size')
 if book in prg:
     raise ValueError('Standalone PRG contains an embedded BBS directory')
 contents = [(b'OMEGATERM','PRG',prg), (b'OMEGA.BOOK','SEQ',book)]

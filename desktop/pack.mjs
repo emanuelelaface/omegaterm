@@ -16,7 +16,7 @@ const mac=platform==='darwin'
 const runtime=source || path.resolve(require('electron'),mac?'../../../..':'..')
 const version=fs.readFileSync(path.join(runtime,'version'),'utf8').trim()
 if (version!==meta.devDependencies.electron) throw Error('Unexpected Electron distribution '+version)
-const root=path.resolve('dist','OmegaTerm-'+platform+'-'+arch)
+const root=path.resolve(process.env.OMEGATERM_PACK_ROOT || 'dist','OmegaTerm-'+platform+'-'+arch)
 if (fs.existsSync(root)) throw Error('Move the previous build out of '+root+' before repacking')
 const copy=(from,to)=>fs.cpSync(from,to,{recursive:true,verbatimSymlinks:true})
 copy(runtime,root)

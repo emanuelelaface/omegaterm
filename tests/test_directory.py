@@ -41,7 +41,7 @@ class TestDirectory(unittest.TestCase):
         self.assertLessEqual(LABEL['directoryEnd'],0x8000)
         self.assertNotIn(DEFAULT,PRG)
         self.assertNotIn(b'OMEGABBS.SCUMM.IT',PRG)
-        self.assertEqual((ROOT/'build/OMEGA.BOOK').read_bytes(),DEFAULT)
+        self.assertFalse((ROOT/'build/OMEGA.BOOK').exists())
         with DiskImage(ROOT/'build/omegaterm.d64') as disk:
             self.assertEqual([(p.name,p.entry.file_type) for p in disk.iterdir()],
                              [(b'OMEGATERM','PRG'),(b'OMEGA.BOOK','SEQ')])

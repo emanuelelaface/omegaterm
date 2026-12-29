@@ -27,8 +27,8 @@ Edit [boards.csv](boards.csv) and run `make disk`. Each row contains a group, a 
 
 ## OMEGA.BOOK
 
-The C64 PRG starts with empty slots. On the [D64](../build/omegaterm.d64), `OMEGATERM` is the bootable PRG and [OMEGA.BOOK](../build/OMEGA.BOOK) is a separate **SEQ** file. The file format matches the earlier disk-based OmegaTerm directory. Press **F7** at the local dialer to read it. **D** cycles drives 8–15. **F1** and **RETURN** work without the disk. Use F7 again after a MUCSUFLI session.
+The C64 PRG starts with empty slots. On the [D64](../build/omegaterm.d64), `OMEGATERM` is the bootable PRG and `OMEGA.BOOK` is the internal **SEQ** file containing the BBS list. The file format matches the earlier disk-based OmegaTerm directory. Press **F7** at the local dialer to read it. **D** cycles drives 8–15. **F1** and **RETURN** work without the disk. Use F7 again after a MUCSUFLI session.
 
-The file is exactly **10,240 bytes**, with no PRG load address or header. Each of the 160 records occupies 64 bytes. A record holds a 36-byte address field followed by a 28-byte display name. Both are uppercase ASCII terminated by zero and padded with zeros. An unused record contains 64 zeros. The editor changes the RAM copy. To make a permanent change, edit the CSV and run `make disk`. This also regenerates `build/OMEGA.BOOK` for transfer to another disk. The standalone PRG does not depend on the CSV.
+The file is exactly **10,240 bytes**, with no PRG load address or header. Each of the 160 records occupies 64 bytes. A record holds a 36-byte address field followed by a 28-byte display name. Both are uppercase ASCII terminated by zero and padded with zeros. An unused record contains 64 zeros. The editor changes the RAM copy. To make a permanent change, edit the CSV and run `make disk`. The builder writes the directory directly into the D64. The standalone PRG does not depend on the CSV.
 
 OmegaTerm Desktop continues to read the CSV and stores personal edits in its local profile.

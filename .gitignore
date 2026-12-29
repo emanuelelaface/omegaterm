@@ -1,6 +1,8 @@
 __pycache__/
 *.pyc
 .venv/
+.obj/
 build/*.sym
 build/*.lst
+build/OmegaTerm-*.zip
 .DS_Store

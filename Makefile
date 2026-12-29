@@ -1,27 +1,31 @@
 ACME ?= acme
 PYTHON ?= python3
 PRG := build/omegaterm.prg
-BOOK := build/OMEGA.BOOK
-.PHONY: all ultimate-native disk test clean
-all ultimate-native: $(PRG)
+SYMBOLS := .obj/omegaterm.sym
+.PHONY: all ultimate-native disk desktop release test clean
+all: disk
+ultimate-native: $(PRG)
 
 $(PRG): $(wildcard source/*.asm) Makefile LICENSE
-	mkdir -p build
-	$(ACME) -f cbm -I source -l build/omegaterm.sym -r build/omegaterm.lst -o $@ source/omegaterm.asm
+	mkdir -p build .obj
+	$(ACME) -f cbm -I source -l $(SYMBOLS) -r .obj/omegaterm.lst -o $@ source/omegaterm.asm
 
-$(BOOK): directory/boards.csv tools/catalog.py
-	mkdir -p build
-	$(PYTHON) tools/catalog.py
-
-disk: $(PRG) $(BOOK)
+disk: $(PRG) directory/boards.csv tools/catalog.py tools/disk.py
 	$(PYTHON) tools/disk.py
 
+# Each desktop target is a portable application including its Electron runtime.
+desktop:
+	cd desktop && npm ci --ignore-scripts --no-audit --no-fund && npm test
+	$(PYTHON) tools/desktop.py
+
+release: disk desktop
+
 # A fresh checkout contains the PRG but omits the assembler's symbol file.
-build/omegaterm.sym: $(PRG)
+$(SYMBOLS): $(PRG)
 	@test -f $@ || $(MAKE) -B $(PRG)
 
-test: build/omegaterm.sym disk
+test: $(SYMBOLS) disk
 	$(PYTHON) -m unittest discover -s tests -v
 
 clean:
-	rm -f $(PRG) $(BOOK) build/omegaterm.d64 build/omegaterm.sym build/omegaterm.lst
+	rm -f $(PRG) build/omegaterm.d64 $(SYMBOLS) .obj/omegaterm.lst
