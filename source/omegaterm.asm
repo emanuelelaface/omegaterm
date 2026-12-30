@@ -134,6 +134,7 @@ EXTRACODE
 !src "graphics.asm"
 !src "tables.asm"
 !src "support.asm"
+!src "sid_digi.asm"
 EXTRAEND
 !if EXTRAEND > pcmRing { !error "Upper code overlaps PCM buffer" }
 }

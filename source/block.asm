@@ -43,6 +43,7 @@ badRange
     sta BORDERCLR
     jmp skipPayload
 +   jsr reserveBlock
+readBlockBytes              ; also used with an internal, fixed audio address
     lda rxLeft
     ora rxLeft+1
     bne +
@@ -139,6 +140,9 @@ advanceBlock
     ora BYTECNT
     bne directBlock
     ; Commit the BASIC end only once the entire block has arrived.
+    lda blockDest+1         ; only the internal digi reader ends above $f2
+    cmp #$f3
+    bcs +
     lda BLOCKPTR
     cmp #1
     bne +

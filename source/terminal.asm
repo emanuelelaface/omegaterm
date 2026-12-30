@@ -141,6 +141,7 @@ StartSession
     jsr CLRSCRN
     jsr InitSID
     +DisKernal a
+    jsr buildPetTable
     jsr SpriteSetup
     +EnKernal a
     bit columns
@@ -384,6 +385,11 @@ Cmd86
     sta $c6
     cli
     jmp CmdFE
+Cmd87
+    jsr bulkStart
+    jsr playDigi
+    jsr buildPetTable        ; release temporary use of $f300
+    jmp soundEnd
 Cmd83
     jsr bulkStart
     jsr playPCM

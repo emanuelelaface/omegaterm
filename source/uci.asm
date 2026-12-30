@@ -459,9 +459,14 @@ stores
     bne burstLoop
     beq burstEnd
 nextPage
-    !for k,0,15 {
-        inc stores+5+6*k
-    }
+    ; Update each high byte. X must be zero when burstLoop resumes.
+    ldx #16*6
+-   inc stores+5-6,x
+    txa
+    sec
+    sbc #6
+    tax
+    bne -
     inc netPtr+1
     dey
     beq burstEnd

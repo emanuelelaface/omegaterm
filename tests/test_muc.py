@@ -26,15 +26,6 @@ class Keyboard(Bus):
         return v
 
 
-class Beam(Keyboard):
-    """Lets the wait loops of the frame setup finish. No display timing."""
-    def __getitem__(self, a):
-        v = super().__getitem__(a)
-        if a == 0xd011 and (self.ram[1] & 7) >= 5:
-            v = v & 127 | (self.cpu.processorCycles//63 % 312 >> 8) << 7
-        return v
-
-
 class TestMuc(unittest.TestCase):
     def test_pal_and_ntsc(self):
         for pal in (1, 0):
@@ -83,7 +74,7 @@ class TestMuc(unittest.TestCase):
         b.call('muScan')
         self.assertEqual(b.get('muKey'), 0x89)
 
-    def check_data(self, b, d, cover=False):
+    def check_data(self, b, d):
         # Check both fields including the exceptional sprite wraps and
         # row crossing. Do not rely on any server or copyrighted pictures.
         addr = set()
@@ -106,42 +97,8 @@ class TestMuc(unittest.TestCase):
                 start = i+35*p
                 sp = i+140+15*p
                 self.assertEqual(bytes(b.ram[k] for k in group),
-                    d[start:start+35]+d[start+70:start+105]
-                    +(b'\xff'*3 if cover else d[sp:sp+3])+d[sp+3:sp+15], (p,y))
+                    d[start:start+35]+d[start+70:start+105]+d[sp:sp+15], (p,y))
         self.assertEqual(len(addr), SIZE-14)
-
-    def test_surround(self):
-        # An empty first sprite hides screen columns 0-2 and the surround is
-        # black. A single dot in it, here in the last row to arrive, keeps
-        # the sprite in the picture and the light frame around it.
-        banks = bytes.fromhex('c0ccc4dcd8c8d4d0d0ccc4dcd8c8d4c0 a48c8480a8ac88a0a08c8480a8ac88a4')
-        for dot in (False, True):
-            d = bytearray(range(14)) + bytes((j*37 + j//256) % 256 for j in range(SIZE-14))
-            for i in range(184):
-                for p in (0, 1):
-                    d[154+170*i+15*p:157+170*i+15*p] = bytes(3)
-            d[154+170*183+17] = dot
-            b = Beam().boot().connect()
-            b.rx.extend(packet(bytes(d), 3))
-            b.run('muReady', limit=4500000)
-            b.run('muSwapped')
-            self.check_data(b, bytes(d), cover=not dot)
-            for r in range(200):
-                band = r >= 118
-                row = (banks[r%16+16*band] << 8) + r//8*40
-                strip = (3, 39) if 8 <= r < 192 else range(3, 40)
-                sprite = (b.ram[LABEL['muSprHi']+(r-8)%16+16*band] << 8) + b.ram[LABEL['muSprLo']+r-8]
-                for p in (0, 0x8000):
-                    self.assertEqual({b.ram[row+k ^ p] for k in strip}, {255*dot}, (r, p))
-                    if not dot and 3 <= r < 199:
-                        third = sprite+2 - 64*(r in (32,33))
-                        self.assertEqual([b.ram[k ^ p] for k in (sprite,sprite+1,third)], [255]*3, (r, p))
-            b.cpu.pc = LABEL['muNext']
-            b.run(lambda b: b.ram[b.cpu.pc:b.cpu.pc+3] == b'\x4c'+word(b.cpu.pc))
-            # X, priority, multicolour, width and ink of the first sprite.
-            self.assertEqual([b.io[k] for k in (0x06,0x1b,0x1c,0x1d,0x2a)],
-                             [0x42,255,255,255,9] if dot else [0,0xf7,0xf7,255,0])
-            self.assertEqual(b.io[0x15], 0xf8)
 
     def test_aborted_image_allows_disk_reload(self):
         b = load(Keyboard().boot()).connect()

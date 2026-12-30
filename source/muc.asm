@@ -12,7 +12,6 @@ muR = $63
 muXor = $64
 muStep = $65
 muN = $66
-muFrame = $69               ; 0 = black surround, $ff = the light one
 muColor !fill 16,0
 muOldPort !byte 0
 muSP !byte 0
@@ -237,11 +236,8 @@ muToggle
     sta muXor
     rts
 
-; Set the strips around the picture, and the five sprite pointers at each
+; Set the two light border strips, and the five sprite pointers at each
 ; matrix tail. Do not write to the unused parts of any screen page.
-; On a late bad line the VIC-II reads $ff as the colours of columns 0-2. The
-; first sprite hides that grey area whenever the picture leaves it empty, and
-; the whole surround is black. Otherwise the strips extend the grey area.
 muPrepare
     lda #0
     sta muXor
@@ -256,8 +252,9 @@ muPrepRow
     ; Only the side margins. All 35 middle columns come from the packet.
     lda #36
     sta muStep
-    lda muFrame
+    lda #$ff
     jsr muStore
+    lda #$ff
     jsr muStore
     jsr muSetBitmap
     lda #32
@@ -270,7 +267,7 @@ muPrepRow
     jmp muPrepNext
 muFull
     ldx #37
--   lda muFrame
+-   lda #$ff
     jsr muStore
     dex
     bne -
@@ -294,10 +291,7 @@ muMargin
     dex
     bne -
 muPrepNext
-    lda muFrame
-    bne +
-    jsr muCover
-+   jsr muToggle
+    jsr muToggle
     bne muPrepRow
     dec muR
     lda muR
@@ -349,23 +343,7 @@ muSkip1
     inc muPtr+1
 +   rts
 
-; Three solid bytes for the first sprite, on each line inside the border.
-muCover
-    ldx muR
-    cpx #3
-    bcc +
-    cpx #199
-    bcs +
-    jsr muSpriteRow
-    lda #$ff
-    jsr muStore
-    jsr muStore
-    jsr muSpriteWrap
-    lda #$ff
-    jmp muStore
-+   rts
-
-muSpriteRow
+muSprites
     lda #1
     sta muStep
     ldx muR
@@ -382,8 +360,12 @@ muSpriteRow
     lda muSprHi,y
     eor muXor
     sta muPtr+1
-    rts
-muSpriteWrap
+    ldx #5
+muOneSprite
+    jsr GetParam
+    jsr muStore
+    jsr GetParam
+    jsr muStore
     ldy muR
     cpy #32              ; special wrap in the third byte on image rows 24/25
     beq +
@@ -395,29 +377,7 @@ muSpriteWrap
     sta muPtr
     bcs ++
     dec muPtr+1
-++  rts
-
-; Any dot in the first sprite claims it for the picture.
-muSpriteByte
-    jsr GetParam
-    cpx #5
-    bne +
-    cmp #1
-    bcc +
-    ldy #$ff
-    sty muFrame
-+   rts
-
-muSprites
-    jsr muSpriteRow
-    ldx #5
-muOneSprite
-    jsr muSpriteByte
-    jsr muStore
-    jsr muSpriteByte
-    jsr muStore
-    jsr muSpriteWrap
-    jsr muSpriteByte
+++  jsr GetParam
     jsr muStore
     dex
     beq muSpriteEnd
@@ -482,9 +442,8 @@ muLoad
     +DisKernal a
     lda #6
     sta $d020
+    jsr muPrepare
     lda #0
-    sta muXor
-    sta muFrame
     sta muN
 muReadLine
     jsr checkMenu
@@ -511,7 +470,6 @@ muReadLine
     lda muN
     cmp #184
     bne muReadLine
-    jsr muPrepare
     lda #0
     sta $d020
     jmp muReady
@@ -719,14 +677,6 @@ muNext
     inx
     cpx #5
     bne -
-    lda muFrame
-    bne +
-    sta $d006               ; columns 0-2 are X = $18..$2f, the rest is border
-    sta $d02a
-    lda #$f7
-    sta $d01b               ; in front of the bitmap
-    sta $d01c               ; one plain colour
-+
     lda #<muIRQ1
     sta $81
     lda #>muIRQ1
@@ -839,6 +789,7 @@ muExit
     sta $80,x
     dex
     bpl -
+    jsr buildPetTable
     jsr SpriteSetup
     lda FLAGS1
     and #$ef
@@ -879,18 +830,18 @@ muOffs
     !hex 0607080f10111213141516171e1f2027
     !hex 28292a2b2c2d2e2f363738393a3b3c3d
     !hex 3e3f464748494a4b5253545556575e5f
-    !hex 606162636a6b6c6d6e6fe6edee767778
+    !hex 606162636a6b6c6d6e6f707172767778
     !hex 797a7b7c7d7e7f808182898a8b8c8d8e
     !hex 95969798999aa1a2a3a4a5a6adaeafb0
-    !hex b1b2eff0f1b9babbbcbdbebfc0c1c2c9
+    !hex b1b2b3b4b5b9babbbcbdbebfc0c1c2c9
     !hex cacbcccdced5d6d7d8d9dae1e2e3e4e5
     !hex 0001020304050c0d0e0f101118191a1b
-    !hex 1c1d242526272829303132333435e3ea
-    !hex eb3c3d3e3f4041424344454c4d4e4f50
+    !hex 1c1d2425262728293031323334353637
+    !hex 383c3d3e3f4041424344454c4d4e4f50
     !hex 5158595a5b5c5d646566676869707172
-    !hex 737475ecf3f47c7d7e7f838485868788
+    !hex 7374757677787c7d7e7f838485868788
     !hex 8f90919293949b9c9d9e9fa0a7a8a9aa
-    !hex abacb3b4b5b6b7b8f5f6f7bfc3c4c5c6
+    !hex abacb3b4b5b6b7b8b9babbbfc3c4c5c6
     !hex c7c8c9cacbd2d3d4dbdcdddedfe0e1e2
 muEnd
 !if muEnd > $1fc0 { !error "MUCSUFLI overlaps raster scratch" }

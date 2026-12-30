@@ -472,7 +472,7 @@ firstDigit !byte 0
 dots       !byte 0
 
 otBanner
-    !text $93,$9f,$12," OMEGATERM ",$92,"  MUC   ",$05,"ULTIMATE II+ TCP/IP",13
+    !text $93,$9f,$12," OMEGATERM ",$92,"MUC+SID ",$05,"ULTIMATE II+ TCP/IP",13
     !text $9a,"By EMANUELE LAFACE    TURBO56K 0.8 UCI",13,$9e,0
 reloadHint  !text 13,$9f,"RELOAD OMEGATERM FOR THE BBS DIRECTORY",0
 connectKey  !text $9f,"F1",$05," CONNECT",0

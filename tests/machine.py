@@ -64,6 +64,8 @@ class Bus:
         self.timer, self.tick = 0, 0
         self.tickstep = 65536
         self.timer_enabled = False
+        self.latch_irq = False
+        self.pending_irq = False
         self.raster = False
         self.raster_count = 0
         self.raster_mark = -1
@@ -108,6 +110,9 @@ class Bus:
                     self.tick = now
                     return 2
                 return 0
+            if a == 0xdc0d and self.latch_irq:
+                self.pending_irq = False
+                return 0x81
             if a == 0xd012:
                 return ((self.cpu.processorCycles//63) % 312) & 255
             if a == 0xdc01:
@@ -317,9 +322,14 @@ class Bus:
                     pc = c.pc
             if self.timer and c.processorCycles >= self.timer:
                 self.timer += self.io[0xc04]+1
-                if not c.p & 4:
-                    c.irq()
-                    pc = c.pc
+                # Optional CIA model for high-rate digi tests. An IRQ
+                # asserted inside a handler remains latched until ICR is read.
+                self.pending_irq = self.latch_irq or not (c.p & 4)
+            if self.pending_irq and self.timer and not c.p & 4:
+                if not self.latch_irq:
+                    self.pending_irq = False
+                c.irq()
+                pc = c.pc
             if (pc >= 0xe000 and self.ram[1] & 2) or (0xa000 <= pc < 0xc000 and self.ram[1] & 3 == 3):
                 if self.kernal(pc):
                     continue

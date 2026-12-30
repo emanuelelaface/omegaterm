@@ -66,11 +66,29 @@ textEnd
 textDone
     rts
 textCount !byte 0
-petTable
-    !fill 32,$80
-    !for n,32,95 { !byte n AND $3f }
-    !for n,96,127 { !byte n AND $5f }
-    !fill 32,$80
-    !for n,160,191 { !byte n XOR $c0 }
-    !for n,192,253 { !byte n XOR $80 }
-    !byte $80,$80
+; Rebuild this scratch page at session entry and after the two users of
+; $f300 (PAL viewer and extended digi player). Both text modes share it.
+petTable = $f300
+buildPetTable
+    ldx #0
+-   txa
+    and #$1f
+    sta petTable+64,x
+    ora #$20
+    sta petTable+32,x
+    ora #$40
+    sta petTable+160,x
+    eor #$20
+    sta petTable+96,x
+    sta petTable+192,x
+    ora #$20
+    sta petTable+224,x
+    lda #$80
+    sta petTable,x
+    sta petTable+128,x
+    inx
+    cpx #32
+    bne -
+    sta petTable+254
+    sta petTable+255
+    rts

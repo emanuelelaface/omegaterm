@@ -16,7 +16,7 @@ if book in prg:
 contents = [(b'OMEGATERM','PRG',prg), (b'OMEGA.BOOK','SEQ',book)]
 with TemporaryDirectory(dir=folder) as temp:
     temp_path = Path(temp)/'omegaterm.d64'
-    DiskImage.create('d64',temp_path,b'OMEGATERM MUC',b'64')
+    DiskImage.create('d64',temp_path,b'OMEGATERM SID',b'64')
     with DiskImage(temp_path,mode='w') as image:
         for name,kind,data in contents:
             with image.path(name).open('wb',ftype=kind) as f:
