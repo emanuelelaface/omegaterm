@@ -44,6 +44,7 @@ $FF $91 $00 $06 $FE
 | `$84` | `132` | Starts chiptune streaming until receiving a data block with size `0`, or interrupted by the user
 | `$85` | `133` | `New v0.6`<br><br>Sets the stream and write order of the registers for SID streaming<br>**Parameters**<br> - Stream : 25 bytes
 | `$86` | `134` | `New v0.7`<br><br>Starts a file transfer (to be saved on a storage device client side)
+| `$87` | `135` | OmegaTerm Mahoney stream, one mode byte |
 
 <br>
 
@@ -56,6 +57,22 @@ $FF $91 $00 $06 $FE
 | `$92` | `146` | Switches to multicolor bitmap mode <br> **Parameters**<br>- Page Number : 1 byte<br>- Border Color : 1 byte<br>- Background Color : 1 byte<br>**Only for Plus/4:**<br>- Multicolor 3 color : 1 byte
 
 <br>
+
+### OmegaTerm Mahoney extension
+
+A compatible server queries `FF A3 87 FE` at login. A reply of `01` means the terminal accepts command `87` with one parameter. The terminal ID alone does not establish support. Keep the `A4 06` audio descriptor for standard 4-bit PCM (`83`).
+
+| Direction | Bytes in hex | Meaning |
+|---|---|---|
+| Server to terminal | `FF 87 01` | Start fast playback. Mode bit 0 selects the fast rate. |
+| Terminal to server | `3E` on desktop | Low seven bits give the clock period. Bit 7 is clear for 8580 and set for 6581. Fast PAL uses 62 cycles, fast NTSC uses 64. |
+| Server to terminal | 768 bytes per record | Encoded SID register values. Only `FF` at offset 767 marks the final record. |
+| Terminal to server | `01` | One credit per complete non-final record while playing. |
+| Terminal to server | `FF` | Space requests cancellation. Finish any records already in transit and send the final record. |
+| Terminal to server | `00` | Final playback or cancellation complete. |
+| Server to terminal | `FE` | Leave command mode. This byte can follow the final record immediately. |
+
+Desktop requests the PAL 8580 profile. The fast rate is round(985248 / 62) = 15,891 Hz. A mode byte of `00` selects 89 cycles on desktop (11,070 Hz). A partial final record uses the chip's silence code for padding up to offset 766. The desktop decoder repeats sample 766 at the marker. Server SID03 limits the number of unacknowledged regular records to five.
 
 ### OmegaTerm MUCSUFLI extension
 

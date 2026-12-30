@@ -74,6 +74,7 @@ export class Player {
   constructor() {
     this.sources=new Set()
     this.until=0
+    this.silentUntil=0
     this.samples=[]
   }
   init(enabled) {
@@ -89,7 +90,8 @@ export class Player {
     } catch { this.ctx=null }
   }
   get ahead() {
-    return this.ctx?.state==='running' ? this.until-this.ctx.currentTime : 0
+    return Math.max(0,this.ctx?.state==='running' ? this.until-this.ctx.currentTime :
+      this.silentUntil-performance.now()/1000)
   }
   play(data,hz) {
     const ctx=this.ctx
@@ -105,6 +107,13 @@ export class Player {
     this.until+=data.length/hz
   }
   begin() { this.synth=new Synth() }
+  mahoney(samples,hz) {
+    if (this.ctx?.state==='running') this.play(samples,hz)
+    else {
+      // Keep TCP credits paced even if the device or AudioContext is unavailable.
+      this.silentUntil=Math.max(this.silentUntil,performance.now()/1000)+samples.length/hz
+    }
+  }
   pcm(b) {
     this.samples.push(((b&15)-7.5)/9,((b>>4)-7.5)/9)
     if (this.samples.length>=512) this.end()
@@ -123,5 +132,6 @@ export class Player {
     this.sources.clear()
     this.samples=[]
     this.until=0
+    this.silentUntil=0
   }
 }

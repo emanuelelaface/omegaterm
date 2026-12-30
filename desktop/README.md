@@ -1,4 +1,4 @@
-# OmegaTerm Desktop 1.0.1
+# OmegaTerm Desktop 1.0.2
 
 A PETSCII and Turbo56K 0.8 terminal by Emanuele Laface ([emanuelelaface](https://github.com/emanuelelaface)). The Electron main process opens a **direct TCP connection** from this computer to the BBS. No relay, browser extension, cartridge, ROM or serial adapter is required.
 
@@ -18,6 +18,12 @@ These are community builds. Windows packages have no publisher signature. macOS 
 4. Press **Esc** to hang up or **Ctrl+F1** or **F8** to leave even during an incoming file prompt. **R** redials from the directory.
 
 This is unencrypted raw TCP. Use a dedicated BBS password. There is no TLS, ANSI emulation, Telnet option negotiation or IAC escaping. The 116 preloaded destinations include hosts reported offline and hosts that use other protocols. Inclusion does not establish that a board is reachable or compatible. The directory is bundled from [the C64 snapshot](https://github.com/emanuelelaface/omegaterm/tree/main/directory) with thanks to Microtown BBS and SolidState.
+
+## Mahoney audio
+
+Connect to a RetroBBS server running the OmegaTerm SID03 extension. It checks audio support at login. In **Radio** or **Podcast**, select a stream and press **Play**. The status line shows **Mahoney 16 kHz** during playback. Press **Space** to stop or **Ctrl+M** to toggle sound. Both 40 and 80 columns work.
+
+The desktop client requests PAL 8580 data at 15,891 samples/s and converts the SID volume codes to mono audio in software. The analogue sound of a physical SID can differ. The computer needs no cartridge, SID or local FFmpeg installation. Standard Turbo56K PCM still plays as **PCM 4-bit 11 kHz** on boards using the original command. The BBS selects the format of the stream.
 
 ## MUCSUFLI pictures
 
@@ -68,7 +74,7 @@ npm run smoke
 npm run pack
 ```
 
-The Node tests cover the protocol, display, keyboard, directory, file blocks and audio. The smoke test opens a real Electron window with a temporary profile and a TCP listener on loopback. It checks persistence, IPC, a partial transfer, hang-up, redial and a refused connection. It needs a graphical desktop. The existing `tools/bench_server.py` at the repository root also works. Run it with `--columns` and dial `127.0.0.1:6400`.
+The Node tests cover the protocol, display, keyboard, directory, file blocks and audio. The smoke test opens a real Electron window with a temporary profile and a TCP listener on loopback. It checks persistence, IPC, a partial transfer, hang-up, redial, Mahoney playback, Space cancellation and a refused connection. It needs a graphical desktop. The existing `tools/bench_server.py` at the repository root also works. Run it with `--columns` and dial `127.0.0.1:6400`.
 
 From the **repository root**, `make desktop` builds and verifies the Windows x64, macOS arm64 and macOS x64 ZIPs in `build/`. It installs the locked npm dependencies, runs the Node tests and checks each Electron download against the SHA-256 hashes in the pinned npm package. Use Python 3.10+, Node.js 24, npm, Make, curl, zip and unzip on macOS or Linux. For macOS targets, install the Xcode command line tools on a Mac or set `RCODESIGN` to the path of `rcodesign` on Linux. For offline runtime downloads, point `ELECTRON_ZIP_DIR` at a directory containing the original Electron ZIPs.
 

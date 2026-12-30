@@ -241,7 +241,11 @@ function draw(c) {
   $('charset').textContent=s.mixed?'Aa':'A◆'
   const f=c.term.file
   let msg=''
-  if (c.term.stream) msg=c.term.stream.toUpperCase()+(c.term.cancel?' · Stopping':' · Space to stop')
+  if (c.term.stream) {
+    const format=c.term.stream==='mahoney' ? 'Mahoney '+Math.round(c.term.mahoneyRate/1000)+' kHz' :
+      c.term.stream==='pcm' ? 'PCM 4-bit 11 kHz' : 'SID'
+    msg=format+(c.term.cancel?' · Stopping':' · Space to stop')
+  }
   if (f && c.term.state!=='offer') msg=f.name+' · '+f.size+' bytes · F7 to cancel'
   if (c.closed) msg=c.closed+' · Esc for directory'
   if (!c.open && !c.closed) msg='Connecting to '+settings.last+' …'
@@ -328,6 +332,9 @@ $('hangup').onclick=()=>hangup()
 
 function pump(c) {
   if (call!==c || c.wake || c.term.state==='offer') return
+  // A server can wait for the final zero before sending CMDOFF.
+  // Playback completion must wake the parser even without new TCP data.
+  c.term.pollAudio()
   const deadline=performance.now()+7
   let consumed=0
   while (c.queue.length) {
@@ -345,10 +352,14 @@ function pump(c) {
     if (c.end) hangup(c.end)
     return
   }
-  if (c.queue.length) {
-    c.wake=setTimeout(()=>{ c.wake=null; pump(c) },audio.ahead>1.3 ? 15 : 0)
+  if (c.queue.length || c.term.state==='drain') {
+    c.wake=setTimeout(()=>{ c.wake=null; pump(c) },c.term.audioBlocked ? 12 : 0)
   } else if (c.end) {
     if (!c.rx) return hangup(c.end+' · '+settings.last)
+    if (c.term.stream) {
+      audio.stop()
+      c.term.stream=null
+    }
     c.closed=c.end
     c.blink=false
     state('Closed')

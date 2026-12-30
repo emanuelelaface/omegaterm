@@ -83,7 +83,8 @@ def verify(archive, platform, arch):
         if json.loads(z.read(app + 'package.json'))['version'] != META['version']:
             raise ValueError('Unexpected application version')
         for path in ['main.cjs', 'network.cjs', 'preload.cjs', 'ui/protocol.mjs',
-                     'ui/mucsufli.mjs', 'ui/screen.mjs', 'ui/index.html']:
+                     'ui/mucsufli.mjs', 'ui/screen.mjs', 'ui/index.html',
+                     'ui/app.mjs', 'ui/audio.mjs', 'ui/mahoney.mjs']:
             if z.read(app + path) != (APP / path).read_bytes():
                 raise ValueError(f'Incorrect application file {path}')
         if z.read(app + 'boards.csv') != (ROOT / 'directory/boards.csv').read_bytes():

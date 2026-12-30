@@ -1,12 +1,16 @@
-# OmegaTerm 1.0.1
+# OmegaTerm 1.0.2
 
 **A Commodore 64 terminal for the Ultimate II+ by [emanuelelaface](https://github.com/emanuelelaface).**
 
 OmegaTerm uses the Ultimate’s native TCP stack through the Ultimate Command Interface (UCI). It supports PETSCII, Turbo56K 0.8, 40- and 80-column text, pictures, split screens, disk downloads and SID/PCM audio. SwiftLink emulation can stay off.
 
-[**Download OmegaTerm for Windows x64, Mac Apple silicon or Mac Intel**](https://github.com/emanuelelaface/omegaterm/releases/tag/v1.0.1) · [**Desktop guide and Linux instructions**](desktop/README.md)
+[**Download OmegaTerm for Windows x64, Mac Apple silicon or Mac Intel**](https://github.com/emanuelelaface/omegaterm/releases/latest) · [**Desktop guide and Linux instructions**](desktop/README.md)
 
 [**Standalone PRG**](build/omegaterm.prg) · [**D64 disk image**](build/omegaterm.d64) · [**Directory format**](directory/README.md) · [**MIT license**](LICENSE)
+
+## Radio and podcasts
+
+On a RetroBBS server with the OmegaTerm SID03 extension, the server detects **Mahoney 16 kHz** at login. Choose a station or episode and press **Play**. Press **Space** to stop. The C64 uses its own SID and the Ultimate network interface. [OmegaTerm Desktop](desktop/README.md#mahoney-audio) decodes the stream in software. Other boards can still use the standard Turbo56K 4-bit PCM player.
 
 ## First connection
 
@@ -96,7 +100,7 @@ If you see **UCI ERROR 84 - HOST NOT FOUND**, press **F1** and try the numeric I
 | Commodore+M | Toggle typing sounds |
 | SHIFT+RETURN | Send a line feed |
 | RUN/STOP | Return to BASIC |
-| SPACE during PCM or SID | Request a playback stop |
+| SPACE during PCM, Mahoney or SID | Request a playback stop |
 | + / − at a disk prompt | Select a drive |
 | Y / N at a disk prompt | Accept or decline the file |
 | Hold F7 during disk transfer | Cancel at the next block |

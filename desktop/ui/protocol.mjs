@@ -1,11 +1,12 @@
 import {Screen, word} from './screen.mjs'
+import {RECORD_SIZE,decodeMahoney} from './mahoney.mjs'
 import {SIZE as MUC_SIZE, renderMuc} from './mucsufli.mjs'
 
 // Parameter counts double as the $A3 feature table. Unassigned commands
 // are unsupported. $A1 consumes legacy speech text until screen selection.
 const parameters = new Map()
 for (const [first, row] of [
-  [0x80,[2,1,2,0,0,25,0]], [0x90,[3,2,3,4]], [0x98,[0,2,5,9,10,9,5]],
+  [0x80,[2,1,2,0,0,25,0,1]], [0x90,[3,2,3,4]], [0x98,[0,2,5,9,10,9,5]],
   [0xa0,[0,0,0,1,1]], [0xb0,[2,2,1,2,0,2,1,1]]
 ]) row.forEach((v,i)=>parameters.set(first+i,v))
 
@@ -54,9 +55,10 @@ export class Terminal {
   // playback pacing or a rendering deadline without losing a TCP suffix.
   consume(bytes, i=0, deadline=Infinity) {
     let count=0
-    while (i<bytes.length && this.state!=='offer') {
+    this.pollAudio()
+    while (i<bytes.length && this.state!=='offer' && this.state!=='drain') {
       if ((count++ & 63)===0 && performance.now()>=deadline) break
-      if (this.stream && !this.cancel && this.io.audio?.ahead>1.3) break
+      if (this.audioBlocked) break
       if (this.state==='block') {
         const n=Math.min(bytes.length-i,this.data.length-this.offset)
         this.data.set(bytes.subarray(i,i+n),this.offset)
@@ -106,6 +108,18 @@ export class Terminal {
         break
       case 0x85: this.order=p.every(v=>v<25) ? p : defaultOrder(); break
       case 0x86: this.startFile(); break
+      case 0x87: {
+        // PAL 8580. Bit 7 clear selects the 8580 curve. The clock period
+        // selects the exact sample rate used by the server's resampler.
+        const period=(p[0]&1) ? 62 : 89
+        this.stream='mahoney'
+        this.cancel=false
+        this.mahoneyRate=Math.round(985248/period)
+        this.io.audio?.begin()
+        this.answer(period)
+        this.read(RECORD_SIZE,data=>this.mahoneyRecord(data))
+        break
+      }
       // Private OmegaTerm experiment. $93 version, view, size lo/hi, data.
       // Consume even unsupported packets by their declared length.
       case 0x93:
@@ -143,11 +157,35 @@ export class Terminal {
       }
     } else this.io.notice?.('Skipped invalid memory block')
   }
+  get audioBlocked() {
+    if (!this.stream || this.cancel) return false
+    const limit=this.state==='drain' ? 0 : this.stream==='mahoney' ? 0.16 : 1.3
+    return (this.io.audio?.ahead ?? 0)>limit
+  }
+  mahoneyRecord(data) {
+    if (!this.cancel) this.io.audio?.mahoney(decodeMahoney(data),this.mahoneyRate)
+    if (data[RECORD_SIZE-1]===255) {
+      this.state='drain'
+      this.pollAudio()
+    } else {
+      // Only acknowledge complete records. After Space, discard all data
+      // already in flight up to EOF without granting further credits.
+      if (!this.cancel) this.answer(1)
+      this.read(RECORD_SIZE,next=>this.mahoneyRecord(next))
+    }
+  }
+  pollAudio() {
+    if (this.state!=='drain' || this.audioBlocked) return
+    this.endStream()
+    this.answer(0)
+    this.flush()
+  }
   stopAudio() {
     if (!this.stream || this.cancel) return
     this.cancel=true
     this.io.audio?.stop()
-    if (this.stream==='pcm') { this.answer(255); this.flush() }
+    if (this.state==='drain') this.pollAudio()
+    else if (this.stream!=='sid') { this.answer(255); this.flush() }
   }
   endStream() {
     this.io.audio?.end()
