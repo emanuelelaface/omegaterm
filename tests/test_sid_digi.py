@@ -68,6 +68,35 @@ class Digi(unittest.TestCase):
         self.assertEqual(b.tx[-4:],bytes([62,255,0,2]))
         self.assertEqual(b.timer,0)
 
+    def test_stop_during_playback_with_pending_records(self):
+        # A stop during prebuffering misses the stuck CIA polling path.
+        # Have the server leave a whole window of records plus the menu.
+        for pal, wide, fast, key in ((1,False,2,'xkey'), (0,True,2,'keypress'),
+                                     (1,True,1,'xkey'), (0,False,1,'keypress')):
+            with self.subTest(pal=pal,wide=wide,profile=fast,key=key):
+                b = prepare(pal,wide=wide)
+                b.feed(b'\xff\xb3\x8a\x26\xfe')
+                b.rx.extend(encode(payload(12),fast))
+                b.rx.extend(b'\xff\xb3\0\0\x90\0\0\0\xfe\x93MAIN\xff\xa3\x82\xfe')
+                b.run(lambda m: len(m.samples)>260 and m.get('pcmReady')>=3
+                      and m.cpu.pc==LABEL['digiLoop'])
+                self.assertTrue(b.timer and b.get('pcmRunning'))
+                setattr(b,key,True)
+                b.run(lambda m: 255 in m.tx,limit=200000)
+                setattr(b,key,False)
+                count = len(b.samples)
+                b.feed(b'',limit=500000)
+                self.assertEqual(len(b.samples),count)
+                self.assertEqual(b.tx.count(255),1)
+                self.assertEqual(b.tx[-3:],bytes([255,0,2]))
+                self.assertEqual((b.timer,b.get('pcmReady'),b.get('pcmRunning')),(0,0,0))
+                self.assertEqual((b.get('connected'),b.get('WTOP')),(1,0))
+                self.assertTrue(b.io[0x11] & 16)
+                if wide:
+                    self.assertEqual(codes(b)[:4],bytes([13,1,9,14]))
+                b.feed(encode(payload(1),fast))
+                self.assertEqual(len(b.samples),count+768)
+
     def test_stall_and_resume(self):
         b = prepare()
         data = payload(6)

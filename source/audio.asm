@@ -9,6 +9,27 @@ audioKeys
     sta $dc00
     rts
 
+; Called with PA7 selected. Test X separately so C and RUN/STOP
+; do not alias Space and X. Keep a held stop key out of the next menu.
+; Returns Z=1 on either key and restores the normal Space row.
+audioStopKey
+    ldx #60                  ; Space
+    lda #$10
+    bit $dc01
+    beq audioKeyDown
+    lda #$fb                 ; PA2 / PB7 = X
+    sta $dc00
+    lda $dc01
+    ldx #$7f
+    stx $dc00
+    and #$80
+    bne +
+    ldx #23                  ; X
+audioKeyDown
+    stx $c5
+    lda #0
++   rts
+
 !if SERIAL = 0 {
 ; $83. Expand bytes (low nibble first) into eight pages of 8-bit values.
 ; Only publish complete pages. The consumer may catch up but can never read
@@ -39,8 +60,7 @@ playPCM
     sta $ffff
 pcmProducer
     jsr checkMenu
-    lda #$10
-    bit $dc01
+    jsr audioStopKey
     bne pcmSpace
     lda #$ff
     jsr SendByte
@@ -130,6 +150,10 @@ pcmStop
     lda #0
     sta $dc0e
     sta $d418
+    ; A cancelled Mahoney record still drains the TCP window. Never
+    ; enter the CIA polling copy after stopping this timer.
+    sta pcmRunning
+    sta pcmReady
     rts
 
 pcmAdvance
@@ -196,8 +220,6 @@ pcmFinished
     bne pcmReturn
 pcmCount   !byte 0
 pcmIndex   !byte 0
-pcmReady   !byte 0
-pcmRunning !byte 0
 pcmDone    !byte 0
 
 } else {
@@ -236,8 +258,7 @@ sidPacket
     dex
     bpl -
 sidFrame
-    lda #$10
-    bit $dc01
+    jsr audioStopKey
     bne +
     lda #$ff
     sta STREAMFLAG           ; cancel at the next acknowledged train

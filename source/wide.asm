@@ -698,8 +698,6 @@ wUnsplitText
 ; At raster 251 show the original Turbo56K bitmap in VIC bank 0.
 ; The lower part uses exactly the same bitmap/matrix offsets in bank 2.
 wideIrq
-    lda SPLITRST
-    sta $d012
     lda #<wBottomIrq
     sta $0314
     lda #>wBottomIrq
@@ -711,29 +709,20 @@ wideIrq
     sta $d021
     lda #$18
     sta $d018
-    lda #$3a
+    lda #$3b
     sta $d011
     jmp KRNIRQ
 wBottomIrq
     lda $dd00
     and #$fd
     ldy #8
-    ldx $d012
--   cpx $d012
-    beq -
-    ldx #8
--   dex
-    bne -
-    rol $d019
+    +SplitEdge
+    nop                     ; finish the rightmost bitmap fetch before CIA2
+    nop
+    nop
     sta $dd00
     sty $d016
-    lda #251
-    sta $d012
-    lda #<Irq
-    sta $0314
-    lda #>Irq
-    sta $0315
-    jmp IRQEXIT
+    jmp finishSplit
 
 !if SERIAL = 0 {
 ; Fetch a short run of ordinary text from the current RX packet while

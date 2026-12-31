@@ -16,31 +16,21 @@ Cmd80
 ;	   requires 1 parameter byte: Destination address preset
 
 Cmd81
-	LDY #$00
-	JSR GetParam	; Reads one stream byte
-	;EOR #$00
-	BEQ Addr00			; If $00 go to Addr00
-	CMP #$10
-	BEQ Addr10			; If $10 go to Addr10
-	CMP #$20
-	BEQ Addr20			; If $20 go to Addr20
-	INY					; Otherwise set BLOCKPTR to $0801 (BASIC text area)
-	LDA #$08
--	STY BLOCKPTR
-	STA BLOCKPTR + 1
-	RTS
-Addr00
-	; Point BLOCKPTR to $0400 (1024)
-	LDA #$04
-	BNE -
-Addr10
-	; Point BLOCKPTR to $2000 (8192)
-	LDA #$20
-	BNE -
-Addr20
-	; Point BLOCKPTR to $D800 (55296)
-	LDA #$D8
-	BNE -
+    ldx #0
+    ldy #4
+    jsr GetParam
+    beq +
+    ldy #$20
+    cmp #$10
+    beq +
+    ldy #$d8
+    cmp #$20
+    beq +
+    ldy #8
+    inx
++   stx BLOCKPTR
+    sty BLOCKPTR+1
+    rts
 ; -----------------------------------------------------------------------------
 ; 144: Returns to the default text mode, requires 3 parameter bytes
 ;      Page (not used), border color, background color
@@ -382,49 +372,45 @@ CrSr00
 ; -----------------------------------------------------------------------------
 ; 179: Split screen, requires 2 parameters, mode/row and background colors
 
-UPBGC:
-!byte $00				; Background color for the upper part of the split
-BTBGC:
-!byte $00				; Background color for the bottom part of the split
-VMODE:
-!byte $00				; Video mode for the upper part of the split
-
 CmdB3
-	JSR GetParam
-	BEQ b3cancel
-	BMI +
-	LDX #%00001000
-	BNE ++
-+	LDX #%00011000
-++	STX VMODE
-	AND #$1F
-    BEQ b3cancel
-    CMP #25
-    BCS b3cancel
-	STA WTOP			; Set text window
-	ASL
-	ASL
-	ASL					; .A*8
-	CLC
-	ADC #$30			; +48 = Scanline-2
-	STA SPLITRST
-	JSR GetParam
-	STA UPBGC
-	LSR
-	LSR
-	LSR
-	LSR
-	STA BTBGC
-	LDA #%00010000
-	ORA FLAGS1
-	STA FLAGS1
-	LDY #$00
-	LDX WTOP
-	CLC
-	JMP KRNPLOT			; Set cursor position
-;	RTS
-b3cancel				; Cancel split screen
-	JSR GetParam	; We had an orphan parameter before?
+    jsr GetParam
+    tay
+    jsr GetParam            ; do not publish half of a fragmented command
+    tax
+    tya
+    and #$1f
+    beq b3cancel2
+    cmp #25
+    bcs b3cancel2
+    php
+    sei
+    sta WTOP
+    asl
+    asl
+    asl                     ; row is 1..24 so carry is clear
+    adc #$30                ; first text badline minus three
+    sta SPLITRST
+    tya
+    asl
+    lda #8
+    bcc +
+    lda #24
++   sta VMODE
+    txa
+    sta UPBGC
+    lsr
+    lsr
+    lsr
+    lsr
+    sta BTBGC
+    lda #$10
+    ora FLAGS1
+    sta FLAGS1
+    plp
+    ldy #0
+    ldx WTOP
+    clc
+    jmp KRNPLOT
 b3cancel2
 	LDA #%11101111
 	AND FLAGS1
@@ -434,46 +420,43 @@ b3cancel2
 	RTS
 
 ;---------------------------------
-; Split screen interrupt routine
+; The IRQ can arrive at different cycles because UCI and keyboard reads
+; briefly mask interrupts. Wait for a fixed scanline, never for a change
+; relative to IRQ entry. A delayed IRQ must not spin for another frame.
+!macro SplitEdge {
+    ldx activeSplit
+    inx
+.wait
+    cpx $d012
+    bcs .wait
+    !if >.wait != >* { !error "Split poll crossed a page" }
+    ldx #9
+.delay
+    dex
+    bne .delay
+    !if >.delay != >* { !error "Split delay crossed a page" }
+}
 
-IrqB3:
-	LDY BTBGC
-	LDX $D012
--	CPX $D012
-	BEQ -				; Synchronize jitter
-
-	LDX #7				;2
--	DEX					;2
-	BNE -				;3
-
-	;NOP				;<----
-	;LDY BTBGC			;4
-	;NOP
-	;NOP
-
-	;LDA #$FF			;2
-	ROL $D019			;4
-;<- 50-55
-	NOP
-	NOP
-	LDA #%00011011		;2 Text mode
-	STA $D011			;4
-	LDA #%11001000		;2
-	STA $D016			;4 Disable multicolor
-	;LDA BTBGC			;4
-	LDA	#22				;2 Switch to text mode (uppercase/lowercase)
-	STA	$D018			;4
-	STY $D021			;4 Bottom section background color
-
-	LDA #251			;2
-	STA $D012			;4
-
-	LDA #<Irq
-	STA $0314
-	LDA #>Irq
-	STA $0315
-
-	JMP IRQEXIT
+IrqB3
+    lda BTBGC
+    ldy #$1b
+    +SplitEdge
+    ldx #$16
+    stx $d018
+    sty $d011
+    ldx #8
+    stx $d016
+    sta $d021
+finishSplit
+    lda #1
+    sta $d019
+    lda #251
+    sta $d012
+    lda #<Irq
+    sta $0314
+    lda #>Irq
+    sta $0315
+    jmp IRQEXIT
 ; -----------------------------------------------------------------------------
 ; 181: Set text window, requires 2 parameters, top and bottom rows
 

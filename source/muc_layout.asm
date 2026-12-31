@@ -1,6 +1,7 @@
 ; Lookup data from Algorithm / Algotech, D2S2. The screen banks and sprite
 ; slots follow the sequence in muc_raster.asm. Entries are addresses, not
 ; values inferred from network data.
+    !hex 9194949797          ; screen rows 3-7, above the picture
 muSprLo
     !hex 9a9a9d9da0a0a3a3a6a6a9a9acacafaf
     !hex b2b2b5b5b8b8bbbbbebe818184848787
@@ -14,6 +15,7 @@ muSprLo
     !hex 3373b6f63979bcfcc04083c306468909
     !hex 0c4c8fcf125295d5d8589bdb1e5ea121
     !hex 2464a7e72a6aaded
+    !hex f070b3f33676b9      ; screen rows 192-198, below it
 muSprHi
     !hex dec6caced2d6dac2c2c6caced2d6dade
     !hex a0a0a0a0a1a1a1a1a1a0a0a0a1a1a1a0

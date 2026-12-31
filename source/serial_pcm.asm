@@ -3,6 +3,8 @@
 ; player in these builds. See also Retroterm, TurboRX (MIT).
 playPCM
     jsr audioKeys
+    lda #$7b                 ; quick probe PA7+PA2, confirm each key at rest
+    sta $dc00
     lda #$ff
     sta $d406
     sta $d40d
@@ -55,8 +57,8 @@ acPcmHave
     beq acPcmEnd
     jsr acPlay
     lda $dc01
-    and #$30
-    cmp #$30
+    and #$b0
+    cmp #$b0
     beq acPcmWait
     jsr acHold
     jsr acCapture           ; RDR may fill before we have scanned the keys
@@ -166,8 +168,8 @@ acPcmEnd
         ldx serByte
         beq .end
         lda $dc01
-        and #$30
-        cmp #$30
+        and #$b0
+        cmp #$b0
         bne .key
         lda #1
         jmp .wait
@@ -204,8 +206,9 @@ pcmDone
     rts
 pcmKeys
     jsr checkMenu
-    lda #$10
-    bit $dc01
+    lda #$7f
+    sta $dc00
+    jsr audioStopKey
     bne +
     lda #$ff
     jsr SendByte
@@ -213,5 +216,7 @@ pcmKeys
     bne -
     clc
     rts
-+   sec
++   lda #$7b
+    sta $dc00
+    sec
     rts

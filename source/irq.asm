@@ -22,35 +22,34 @@ ChkTimer2
 	DEC	CRSRTIMER
 EndTimers
 ExitIrq
-	LDA #$FF			; Clear the interrupt flags
-	STA $D019
-	LDA #%00000001		; Enable raster interrupt signals from VIC
-	STA $D01A
-	LDA FLAGS1
-	AND #%00010000		; Is screen split enabled?
-	BEQ +++
+    lda #1
+    sta $d019                ; acknowledge the raster source only
+    lda FLAGS1
+    and #$10
+    beq irqPlain
+    ldx SPLITRST
+    stx activeSplit          ; a new $b3 applies to the next frame
+    dex
+    stx $d012                ; three lines of lead time for the lower handler
     bit columns
     bpl +
     jmp wideIrq
-+   LDA SPLITRST
-	STA $D012
-	LDA #<IrqB3
-	STA $0314
-	LDA #>IrqB3
-	STA $0315
-	LDA VMODE
-	STA $D016			; Switch to hires or multicolor mode
-	LDA UPBGC
-	STA $D021			; Upper section background color
-	LDA #%00011111
-	STA $D018
-	LDA #%00111010		;%00111011	; Enable bitmap mode
-	BNE ++
-+++	LDA $D011			; Enable VIC II screen
-	AND #%01111111
-	ORA #$10
-++	STA $D011
-
-	;PLA			;<<<<<<<<<<<<<
-	;STA $D020	;<<<<<<<<<<<<
++   lda #<IrqB3
+    sta $0314
+    lda #>IrqB3
+    sta $0315
+    lda VMODE
+    sta $d016
+    lda UPBGC
+    sta $d021
+    lda #$18
+    sta $d018
+    lda #$3b                 ; match text YSCROLL; no intervening idle line
+    bne irqShow
+irqPlain
+    lda $d011
+    and #$7f
+    ora #$10
+irqShow
+    sta $d011
     jmp KRNIRQ

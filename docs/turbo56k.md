@@ -74,7 +74,7 @@ A compatible server queries `FF A3 87 FE` at login. A reply of `01` means the te
 | Terminal to server | `2D` or `3E` on desktop | Low seven bits give the clock period. Bit 7 is clear for 8580 and set for 6581. Legacy PAL uses 62 cycles, legacy NTSC uses 64. High-rate PAL uses 45 (2D), NTSC 46 (2E). |
 | Server to terminal | 768 bytes per record | Encoded SID register values. Only `FF` at offset 767 marks the final record. |
 | Terminal to server | `01` | One credit per complete non-final record while playing. |
-| Terminal to server | `FF` | Space requests cancellation. Finish any records already in transit and send the final record. |
+| Terminal to server | `FF` | On C64, X or Space requests cancellation. Finish any records already in transit and send the final record. |
 | Terminal to server | `00` | Final playback or cancellation complete. |
 | Server to terminal | `FE` | Leave command mode. This byte can follow the final record immediately. |
 

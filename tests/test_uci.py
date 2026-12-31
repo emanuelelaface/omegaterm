@@ -320,6 +320,15 @@ class TestUCI(unittest.TestCase):
         b.feed(b'\xff\x83\x81\x82\0\0\xfe\xff\xa3\x81\xfe')
         self.assertEqual(b.tx[-2:],bytes([255,1]))
 
+    def test_x_stops_pcm_and_sid(self):
+        b=fixture()
+        b.xkey=True
+        b.feed(b'\xff\x83\x81\x82\0\0\xfe\xff\xa3\x82\xfe')
+        self.assertEqual(b.tx,bytes([255,2]))
+        packet=b'\x05\0\0\0\1\x0a\xff'
+        b.feed(b'\xff\x84'+packet*50+b'\0\xff\xa3\x82\xfe')
+        self.assertEqual(b.tx,bytes([255,2,255,2]))
+
     def test_sid(self):
         b=fixture()
         order=bytes(reversed(range(25)))

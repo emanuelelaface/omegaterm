@@ -43,14 +43,10 @@ playDigi
     bcc +
     ora #$80
 +   jsr SendByte                ; b7 SID hint, lower bits are CIA period
-    lda #0
-    sta $dc0e
+    jsr pcmStop              ; also clears the queue and returns A=0
     sta $dc05
-    sta $d418
     sta digiCancel
     sta digiEOF
-    sta pcmReady
-    sta pcmRunning
     sta digiRead+1
     ldx #23
 -   sta $d400,x
@@ -84,8 +80,7 @@ digiLoop
     jsr checkMenu
     lda digiCancel
     bne digiLoad
-    lda #$10
-    bit $dc01
+    jsr audioStopKey
     bne +
     jsr pcmStop
     dec digiCancel
@@ -161,8 +156,7 @@ digiDrain
     jsr checkMenu
     lda digiCancel
     bne digiEnd
-    lda #$10
-    bit $dc01
+    jsr audioStopKey
     beq digiEnd
     lda pcmRunning
     bne digiDrain

@@ -417,6 +417,7 @@ netRead
     bcc badRead
     lda moreParts
     beq +
+readChecked
     jmp splitRead
 +   ; The FIFO is stable in Data Last. Patch four absolute,X stores once
     ; per full reply. X steps by four, avoiding a pointer increment per byte.
@@ -450,6 +451,9 @@ burst
     lda $01
     and #2
     beq burstBanked
+    lda FLAGS1
+    and #$10
+    bne readChecked          ; avoid banking KERNAL out across a split
     php
     sei
     +DisKernal a

@@ -52,7 +52,7 @@ The default RTS timing is 21 steps on SwiftLink, 14 on Turbo232 and 13 on User P
 
 All programs send a 22-byte padded terminal ID followed by Turbo56K version bytes `00 08`. SwiftLink uses `RTRETROTERM-SL OMEGA64` because RetroBBS recognizes that prefix when it selects the initial audio rate. The other serial IDs are `RTOMEGATERM 1.0 232` and `RTOMEGATERM 1.0 UP`. The PAL MUCSUFLI command is announced separately through the feature table.
 
-Audio command `$83` carries two four-bit samples per byte, low nibble first. **Space** requests cancellation. Command `$84` accepts SID register frames. The native Mahoney command `$87` needs 15,891 bytes/s for the PAL profile, or 158,910 bits/s in 8N1 before control traffic. A 57,600 bps link carries at most 5,760 bytes/s. The serial builds therefore advertise `$87` as unsupported. The native Ultimate program keeps its existing player.
+Audio command `$83` carries two four-bit samples per byte, low nibble first. Command `$84` accepts SID register frames. **X** or **Space** requests cancellation of either stream. The native Mahoney command `$87` needs 15,891 bytes/s for the PAL profile, or 158,910 bits/s in 8N1 before control traffic. A 57,600 bps link carries at most 5,760 bytes/s. The serial builds therefore advertise `$87` as unsupported. The native Ultimate program keeps its existing player.
 
 ## Implementation and tests
 

@@ -134,8 +134,9 @@ SendBuffer
     rts
 SendByte
     php
-    sei
     sta txValue
+    jsr serWindow
+    sei
     txa
     pha
     tya
@@ -175,6 +176,7 @@ GetParam
     rts
 serialRead
     php
+    jsr serWindow
     sei
     jsr hwRead
     bcc +
@@ -191,3 +193,22 @@ serialRead
 } else {
     !src "acia.asm"
 }
+
+; A serial polling interval can occupy several scanlines with IRQs
+; masked. Keep RTS closed and allow the pending split to run first.
+; Skip the guard during audio and bulk transfers (raster IRQ off).
+serWindow
+    lda FLAGS1
+    and #$10
+    beq +
+    lda $d01a
+    lsr
+    bcc +
+-   bit $d011
+    bmi +
+    lda activeSplit
+    sec
+    sbc $d012
+    cmp #32                 ; cover even a full ACIA timeout and badlines
+    bcc -
++   rts

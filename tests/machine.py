@@ -82,6 +82,7 @@ class Bus:
         self.keys = deque()
         self.fakeDrive = False
         self.keypress = False
+        self.xkey = False
         self.lastpc = deque(maxlen=12)
         self.ram[0x801:0x801+len(prg)-2] = prg[2:]
 
@@ -125,6 +126,8 @@ class Bus:
                         value &= ~0x10
                     if self.cbm:
                         value &= ~0x20
+                if not pa & 4 and self.xkey:
+                    value &= ~0x80
                 if not pa & 1 and self.f1:
                     value &= ~0x10
                 return value

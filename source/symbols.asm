@@ -16,7 +16,11 @@
 	WBOTTOM		= $C022
 	TEMPCNT2	= $C023
 	BLOCKPTR	= $C024
-	SPLITRST	= $C026
+    SPLITRST    = $c026
+    activeSplit = $c027     ; current frame, latched by the upper IRQ
+    UPBGC       = $c028
+    BTBGC       = $c029
+    VMODE       = $c02a
 	SIDREG = $D400
 	VICREG = $D000
 	COLORMEM = $D800
@@ -76,4 +80,9 @@ slotSize = 36
 !if rxBase+packetSize > $fffa { !error "RX overlaps interrupt vectors" }
 !if pcmRing+$800 > rxBase { !error "PCM overlaps RX" }
 
-!if SERIAL = 0 { digiPeriod = $67 }
+!if SERIAL = 0 {
+    digiPeriod = $67
+    ; Shared with the drawing workspace, never live during graphics.
+    pcmReady = $69
+    pcmRunning = $6a
+}

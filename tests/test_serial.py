@@ -272,14 +272,28 @@ class TestSerial(unittest.TestCase):
                         self.assertEqual([v for _,off,v in b.writes if off==3][1],(0x17,0x18,0x15)[n])
                         self.assertEqual(b.regs[3], 31 if target=='sl' else 16)
 
+    def test_no_serial_poll_across_split(self):
+        for target in TARGETS:
+            with self.subTest(target=target):
+                b=Link(target).boot().raw()
+                b.feed(bytes([255,0xb3,0x8a,0x62,254]))
+                b.put('activeSplit',128)
+                b.held.clear()
+                b.cpu.processorCycles = 118*63
+                b.call('serialRead')
+                self.assertGreaterEqual(b.held[0][0],129*63)
+                self.assertFalse(b.rts)
+                self.assertFalse(b.controls)
+
     def test_cancel_and_escape_during_incomplete_command(self):
         for target in TARGETS:
             with self.subTest(target=target):
                 b=Link(target).boot().raw()
-                b.keypress=True
-                b.feed(b'\xff\x83'+b'\x8f'*16+bytes.fromhex('00 fe ff a3 82 fe'))
-                self.assertEqual(b.sent(), b'\xff\x02')
-                b.keypress=False
+                for key in ('keypress','xkey'):
+                    setattr(b,key,True)
+                    b.feed(b'\xff\x83'+b'\x8f'*16+bytes.fromhex('00 fe ff a3 82 fe'))
+                    setattr(b,key,False)
+                self.assertEqual(b.sent(), b'\xff\x02'*2)
                 b.rx.extend(b'\xff\x82\x40')
                 b.run(lambda x:x.cpu.pc==x.labels['serCheck'] and not x.rx)
                 b.back()

@@ -33,7 +33,7 @@ RUN
 
 ## Radio and podcasts
 
-With the RetroBBS SID04 update, the native Ultimate client and [OmegaTerm Desktop 1.0.3](desktop/README.md#mahoney-audio) advertise **Mahoney 22 kHz** at login. It uses the C64's own SID; the Ultimate is used only for TCP/IP, without REU or cartridge audio. The actual sample rates are 21,894 Hz (PAL, 45 cycles) and 22,233 Hz (NTSC, 46 cycles). The legacy **Mahoney 16 kHz** profile remains available with SID03 servers and older Mahoney-capable clients. Desktop uses the PAL rate and decodes the data in software. Choose a station or episode and press **Play**. Press **Space** to stop. Other boards can still use the standard Turbo56K 4-bit PCM player.
+With the RetroBBS SID04 update, the native Ultimate client and [OmegaTerm Desktop 1.0.3](desktop/README.md#mahoney-audio) advertise **Mahoney 22 kHz** at login. It uses the C64's own SID; the Ultimate is used only for TCP/IP, without REU or cartridge audio. The actual sample rates are 21,894 Hz (PAL, 45 cycles) and 22,233 Hz (NTSC, 46 cycles). The legacy **Mahoney 16 kHz** profile remains available with SID03 servers and older Mahoney-capable clients. Desktop uses the PAL rate and decodes the data in software. Choose a station or episode and press **Play**. On the C64, press **X** or **Space** to stop. Desktop uses **Space**. Other boards can still use the standard Turbo56K 4-bit PCM player.
 
 The 22 kHz profile has been tested with the assembled 6510 code and a simulated UCI; real-hardware listening is not yet verified. It requires a continuous supply of large UCI reads. Sustained small replies or slow network/firmware may cause pauses; the queue never deliberately plays unpublished samples. Set the server environment variable `OMEGA_SID_MAX_HZ=16000` before restarting RetroBBS if needed. No menu changes are required.
 
@@ -81,7 +81,7 @@ The disk directory fills 32 pages with [116 destinations](directory/boards.csv) 
 OmegaTerm supports an experimental full-screen picture extension for compatible PET64 servers. Use **PAL at normal speed** on a C64 with the Ultimate Command Interface. The viewer fits in 64 KiB with the REU disabled. A compatible server supplies the image data. On NTSC the Side 4 plugin can offer Koala instead.
 
 1. Open **Side 4 MUCSUFLI** on a server that provides the gallery. Select **1–4**. The C64 border changes from blue to light blue halfway through reception.
-2. Use **SPACE** for the next image, **M** for Koala, **V** to cycle views and **Q** to return to the BBS. The PAL viewer alternates two 280×184 fields. Views A and B hold a single field to reduce flicker. The desktop client can blend both fields in software. Around the picture the C64 shows black, or a light frame if the picture itself needs all [five sprites](docs/turbo56k.md#omegaterm-mucsufli-extension).
+2. Use **SPACE** for the next image, **M** for Koala, **V** to cycle views and **Q** to return to the BBS. The PAL viewer alternates two 280×184 fields. Views A and B hold a single field to reduce flicker. The desktop client can blend both fields in software. The C64 viewer uses a black surround when the first sprite is free, as it is in images converted from JPEG or PNG by the RetroBBS plug-in. If a MUC uses that [sprite for picture detail](docs/turbo56k.md#omegaterm-mucsufli-extension), the viewer preserves the picture and its light frame.
 3. Pictures reuse directory RAM, including temporary edits. Hang up with **Commodore+F1** when ready. Press **F7** in the local menu to bring the list back without restarting the client. **RETURN** still redials the last address.
 
 The viewer pauses socket I/O while displaying a picture. The server can time out during a long pause. A memory transfer over `$1000–$1FFF` disables the viewer until the next PRG load. Run any downloaded program before opening a picture.
@@ -127,7 +127,7 @@ If you see **UCI ERROR 84 - HOST NOT FOUND**, press **F1** and try the numeric I
 | Commodore+M | Toggle typing sounds |
 | SHIFT+RETURN | Send a line feed |
 | RUN/STOP | Return to BASIC |
-| SPACE during PCM, Mahoney or SID | Request a playback stop |
+| X or SPACE during PCM, Mahoney or SID | Stop playback and return to the BBS |
 | + / − at a disk prompt | Select a drive |
 | Y / N at a disk prompt | Accept or decline the file |
 | Hold F7 during disk transfer | Cancel at the next block |
