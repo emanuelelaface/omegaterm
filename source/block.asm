@@ -43,6 +43,7 @@ badRange
     sta BORDERCLR
     jmp skipPayload
 +   jsr reserveBlock
+!if SERIAL = 0 {
 readBlockBytes              ; also used with an internal, fixed audio address
     lda rxLeft
     ora rxLeft+1
@@ -139,6 +140,29 @@ advanceBlock
     sta BYTECNT+1
     ora BYTECNT
     bne directBlock
+} else {
+    ; RTS is closed on return from GetParam. No read-ahead beyond BYTECNT.
+    lda blockDest
+    sta netPtr
+    lda blockDest+1
+    sta netPtr+1
+    ldy #0
+serialBlock
+    jsr GetParam
+    sta (netPtr),y
+    iny
+    bne +
+    inc netPtr+1
++   lda BYTECNT
+    bne +
+    dec BYTECNT+1
++   dec BYTECNT
+    lda BYTECNT
+    ora BYTECNT+1
+    bne serialBlock
+    lda blockEnd+1
+    sta blockDest+1
+}
     ; Commit the BASIC end only once the entire block has arrived.
     lda blockDest+1         ; only the internal digi reader ends above $f2
     cmp #$f3

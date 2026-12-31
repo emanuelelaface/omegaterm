@@ -44,7 +44,9 @@ class TestDirectory(unittest.TestCase):
         self.assertFalse((ROOT/'build/OMEGA.BOOK').exists())
         with DiskImage(ROOT/'build/omegaterm.d64') as disk:
             self.assertEqual([(p.name,p.entry.file_type) for p in disk.iterdir()],
-                             [(b'OMEGATERM','PRG'),(b'OMEGA.BOOK','SEQ')])
+                             [(b'OMEGATERM','PRG'),(b'OMEGATERM-232','PRG'),
+                              (b'OMEGATERM-SL','PRG'),(b'OMEGATERM-UP','PRG'),
+                              (b'OMEGA.BOOK','SEQ')])
             with disk.path(b'OMEGA.BOOK').open() as f:
                 self.assertEqual(f.read(),DEFAULT)
             with disk.path(b'OMEGATERM').open() as f:

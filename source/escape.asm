@@ -35,6 +35,7 @@ localMenu
     sei
     lda #4
     sta $c5                 ; do not type a held F1 into the dialer
+!if SERIAL = 0 {
     lda connected
     bne +
     ; No handle yet. Cancel a pending OPEN rather than waiting on DNS.
@@ -43,5 +44,6 @@ localMenu
     bne +
     lda #$0c
     sta uciCtrl
+}
 +   lda #0
     jmp NetFailure          ; discards the entire active call stack

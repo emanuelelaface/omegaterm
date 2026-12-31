@@ -9,6 +9,7 @@ audioKeys
     sta $dc00
     rts
 
+!if SERIAL = 0 {
 ; $83. Expand bytes (low nibble first) into eight pages of 8-bit values.
 ; Only publish complete pages. The consumer may catch up but can never read
 ; a half-filled page. $80 ends a partial page without outputting padding.
@@ -199,6 +200,9 @@ pcmReady   !byte 0
 pcmRunning !byte 0
 pcmDone    !byte 0
 
+} else {
+!src "serial_pcm.asm"
+}
 ; $84. One SID frame per raster. Read ahead in the foreground with IRQs
 ; off, so neither the raster IRQ nor the PCM IRQ ever acquires the UCI.
 playSID

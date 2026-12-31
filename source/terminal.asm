@@ -34,10 +34,12 @@ noNMI
 NetFailure
     sei
     sta reason
+!if SERIAL = 0 {
     lda code
     sta lastCode
     lda code+1
     sta lastCode+1
+}
     ldx savedSP
     txs
     jsr RestoreMachine
@@ -105,9 +107,14 @@ RestoreMachine
     cli
     rts
 
+!if SERIAL = 0 {
 bye !text $93,$8e,"OMEGATERM UCI - SYS 49152",$0d,0
 disconnected !text 13,$8e,$05,"TCP CLOSED. RETURN MENU / STOP BASIC",13,0
 
+} else {
+bye !text $93,$8e,"OMEGATERM SERIAL - SYS 49152",$0d,0
+disconnected !text 13,$8e,$05,"SERIAL CLOSED. RETURN MENU / STOP BASIC",13,0
+}
 StartSession
     sei
     +DisRoms a
@@ -156,6 +163,7 @@ StartSession
 ; Cursor data must be captured after a bulk screen update. Within bursts
 ; leave the cursor hidden, including when a parameter needs another READ.
 TerminalLoop
+!if SERIAL = 0 {
     dec keyDelay
     bne +
     jsr scanMenu
@@ -179,6 +187,21 @@ IdleLoop
 +   jsr StopCRSR
 HaveByte
     jsr rxPop
+} else {
+    jsr StartCRSR
+IdleLoop
+    jsr BlinkCRSR
+    jsr checkMenu
+    lda $c6
+    beq +
+    jsr Keyboard
++   jsr serialRead
+    bcs +
+    jsr NoChar
+    jmp IdleLoop
++   jsr StopCRSR
+    lda RXBYTE
+}
     cmp #$ff
     beq enterCmd
     cmp #$fe
@@ -193,6 +216,7 @@ HaveByte
     bne +
     jsr Beep
     inc TIMER1
+!if SERIAL = 0 {
 +   lda FLAGS1
     and #$10
     bne TerminalLoop          ; keep split-screen raster latency low
@@ -206,6 +230,9 @@ HaveByte
     +EnKernal a
     cli
     jmp TerminalLoop
+} else {
++   jmp TerminalLoop
+}
 enterCmd
     lda FLAGS1
     ora #$80
@@ -255,6 +282,7 @@ Keyboard
     lda SNDSTATUS
     eor #$ff
     sta SNDSTATUS
+!if SERIAL != 56 {
     bit columns
     bmi keyDone
     lda #3
@@ -262,6 +290,7 @@ Keyboard
     sta TEMPCNT2
     eor $07f8
     sta $07f8
+}
     rts
 +   bit FLAGS1
     bmi keyDone
@@ -386,10 +415,15 @@ Cmd86
     cli
     jmp CmdFE
 Cmd87
+!if SERIAL = 0 {
     jsr bulkStart
     jsr playDigi
     jsr buildPetTable        ; release temporary use of $f300
     jmp soundEnd
+} else {
+    ; Unsupported command. Never enter the UCI-only sample player.
+    jmp CmdFE
+}
 Cmd83
     jsr bulkStart
     jsr playPCM
@@ -422,9 +456,11 @@ bulkStart
     lda $d011
     and #$6f
     sta $d011
+!if SERIAL = 56 { jsr upBlank }
     +DisKernal a
     rts
 
+!if SERIAL = 0 {
 paceIdle
     ; Space out sustained empty polls only. Do not throttle queued bytes,
     ; pending parameters, audio, disk blocks or bulk reads.
@@ -450,3 +486,4 @@ idleLine
     bne -
 idleContinue
     jmp IdleLoop
+}

@@ -9,8 +9,13 @@ CmdTable:
 
 ; Command parameter number table.
 ; bit-7 = 1 : Parameter not implemented
+!if SERIAL = 0 {
+    audio87 = $01
+} else {
+    audio87 = $80
+}
 CmdParTable:
-	!byte $02  ,$01  ,$02  ,$00  ,$00  ,$19  ,$00  ,$01  ,$80  ,$80  ,$80  ,$80  ,$80  ,$80  ,$80  ,$80
+	!byte $02  ,$01  ,$02  ,$00  ,$00  ,$19  ,$00  ,audio87,$80  ,$80  ,$80  ,$80  ,$80  ,$80  ,$80  ,$80
 	!byte $03  ,$02  ,$03  ,$80  ,$80  ,$80  ,$80  ,$80  ,$00  ,$02  ,$05  ,$09  ,$0A  ,$09  ,$05  ,$80
 	!byte $00  ,$00  ,$00  ,$01  ,$01  ,$80  ,$80  ,$80  ,$80  ,$80  ,$80  ,$80  ,$80  ,$80  ,$80  ,$80
 	!byte $02  ,$02  ,$01  ,$02  ,$00  ,$02  ,$01  ,$01
@@ -26,7 +31,15 @@ _sub0
 _sub1
 	!byte $02,$28,$19		; $01: Text screen dimensions
 _sub2
+!if SERIAL = 0 {
     !byte $01,$00              ; network
+} else {
+    !if SERIAL = 38 {
+        !byte $01,$0a          ; 38400
+    } else {
+        !byte $01,$0b          ; 57600
+    }
+}
 _sub3
 	!byte $02				; $03: RAM size
 	!word $0040
@@ -36,6 +49,10 @@ _sub4
 _sub5
 	!byte $01,$00			; $05: Graphic modes
 _sub6
+!if SERIAL = 0 {
 	!byte $02,$00,%00010001	; $06: Audio
+} else {
+    !byte $02,$00,$09         ; four-bit mono PCM clocked by the link
+}
 _subnull
     !byte $00

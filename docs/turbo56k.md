@@ -58,6 +58,10 @@ $FF $91 $00 $06 $FE
 
 <br>
 
+### OmegaTerm serial clients
+
+The [serial programs](serial.md) return `01 0A` (SwiftLink) or `01 0B` (Turbo232 and User Port) for `A4 02`. All three return `02 00 09` for `A4 06`, indicating four-bit mono PCM clocked by the link. They return `80` for `A3 87`. Use `83` for PCM and `84` for SID register frames.
+
 ### OmegaTerm Mahoney extension
 
 A compatible server queries `FF A3 87 FE` at login. A reply of `01` means the terminal accepts command `87` with one parameter. The terminal ID alone does not establish support. Keep the `A4 06` audio descriptor for standard 4-bit PCM (`83`).

@@ -1,18 +1,43 @@
 # OmegaTerm 1.0.2
 
-**A Commodore 64 terminal for the Ultimate II+ by [emanuelelaface](https://github.com/emanuelelaface).**
+**A Commodore 64 terminal for Ultimate, Turbo232, SwiftLink and the User Port by [emanuelelaface](https://github.com/emanuelelaface).**
 
-OmegaTerm uses the Ultimate’s native TCP stack through the Ultimate Command Interface (UCI). It supports PETSCII, Turbo56K 0.8, 40- and 80-column text, pictures, split screens, disk downloads and SID/PCM audio. SwiftLink emulation can stay off.
+The four C64 programs share the OmegaTerm dialer, PETSCII, Turbo56K 0.8, 40- and 80-column text, pictures, disk downloads and SID/PCM audio. Choose the program for your hardware. Ultimate uses the native Command Interface (UCI) with SwiftLink emulation off.
 
 [**Download OmegaTerm for Windows x64, Mac Apple silicon or Mac Intel**](https://github.com/emanuelelaface/omegaterm/releases/latest) · [**Desktop guide and Linux instructions**](desktop/README.md)
 
-[**Standalone PRG**](build/omegaterm.prg) · [**D64 disk image**](build/omegaterm.d64) · [**Directory format**](directory/README.md) · [**MIT license**](LICENSE)
+[**C64 disk with all four programs**](build/omegaterm.d64) · [**Directory format**](directory/README.md) · [**MIT license**](LICENSE)
+
+## Choose a C64 program
+
+| Hardware | Program on the D64 | Standalone file | Link |
+|---|---|---|---|
+| Ultimate, native UCI | `OMEGATERM` | [omegaterm.prg](build/omegaterm.prg) | TCP/IP |
+| Turbo232 cartridge | `OMEGATERM-232` | [omegaterm-232.prg](build/omegaterm-232.prg) | 57,600 bps |
+| SwiftLink cartridge | `OMEGATERM-SL` | [omegaterm-sl.prg](build/omegaterm-sl.prg) | 38,400 bps |
+| C64 User Port modem | `OMEGATERM-UP` | [omegaterm-up.prg](build/omegaterm-up.prg) | 57,600 bps |
+
+Load a program by its full name. For example, on a C64 with SwiftLink use
+
+```basic
+LOAD"OMEGATERM-SL",8,1
+RUN
+```
+
+## Serial modem quick start
+
+1. Set the modem to the speed in the table, **8N1 with RTS/CTS**. For User Port use a compatible high-speed Wi-Fi modem and turn UP9600 off. On Turbo232 or SwiftLink, press **B** until the displayed base matches the cartridge. The default is `$DE00`.
+2. **F5** opens the terminal without sending any command. Use it for AT commands and direct connections. For a Zimodem that still starts at 300, 1200 or 2400 bps, select its current rate with **R** and press **I** once to send the initialization string and enter the terminal.
+3. **F1** dials a host and optional port. **F7** loads the directory from disk, then **1–5** dial an entry. **RETURN** redials the last address. Use **INST/DEL** when RetroBBS asks for Backspace.
+4. **Commodore+F1** returns to the menu. Whether this also ends the remote call depends on modem wiring and DTR settings. Read the [serial guide](docs/serial.md) for initialization, timing controls and troubleshooting.
 
 ## Radio and podcasts
 
-On a RetroBBS server with the OmegaTerm SID03 extension, the server detects **Mahoney 16 kHz** at login. Choose a station or episode and press **Play**. Press **Space** to stop. The C64 uses its own SID and the Ultimate network interface. [OmegaTerm Desktop](desktop/README.md#mahoney-audio) decodes the stream in software. Other boards can still use the standard Turbo56K 4-bit PCM player.
+For Ultimate and Desktop, a RetroBBS server with the OmegaTerm SID03 extension detects **Mahoney 16 kHz** at login. Choose a station or episode and press **Play**. Press **Space** to stop. The C64 uses its own SID and the Ultimate network interface. [OmegaTerm Desktop](desktop/README.md#mahoney-audio) decodes the stream in software. Other boards can still use the standard Turbo56K 4-bit PCM player.
 
-## First connection
+The serial clients use standard Turbo56K PCM. SwiftLink carries up to 7,680 four-bit samples/s. Turbo232 and User Port carry up to 11,520. The live Mahoney extension carries one whole byte per sample and needs a faster link.
+
+## First connection with Ultimate
 
 1. Enable **Command Interface** on the Ultimate and confirm it has an IP address and working DNS.
 2. Run `omegaterm.prg` directly, or mount `omegaterm.d64` on drive 8 and use the BASIC commands below.
@@ -29,7 +54,7 @@ Use a raw TCP port for PETSCII and Turbo56K. OmegaTerm treats `$FF` as a command
 
 ## Load the BBS directory from disk
 
-The C64 starts with 160 empty slots. **F1** works without a disk. For the program and the BBS list, the [D64](build/omegaterm.d64) is all you need. It contains the same `OMEGATERM` PRG and the directory as an **OMEGA.BOOK** sequential file. Press **F7** in the local menu whenever you want to load or reload the list. Use **D** to select a drive from 8 through 15.
+The C64 starts with 160 empty slots. **F1** works without a disk. For the program and the BBS list, the [D64](build/omegaterm.d64) is all you need. All four programs share a single **OMEGA.BOOK** sequential file on that disk. Press **F7** in the local menu whenever you want to load or reload the list. Use **D** to select a drive from 8 through 15.
 
 The disk directory fills 32 pages with [116 destinations](directory/boards.csv) from [C64 BBS List](https://www.c64bbslist.com/) and [SolidState](https://solidstate.com.ar/bbsstatus/). Separate groups keep RetroBBS, C64, other PETSCII systems, Amiga boards and reported connection issues easy to browse. An entry can be offline or require another terminal protocol. Check [sources and corrections](directory/README.md) for details.
 
@@ -187,9 +212,9 @@ These codes are generated by OmegaTerm. Messages beginning with **UCI ERROR** fo
 
 ## Build and test
 
-The two ready-to-run C64 files are in `build/`. Run `make` to rebuild both. `make desktop` creates the Windows and macOS ZIPs in the same folder and `make release` builds all five files. See the [desktop build instructions](desktop/README.md#run-or-build-from-source) for the extra tools.
+Run `make` to build four C64 programs and the shared D64 in `build/`. Use `make serial` for the three modem programs or choose `make turbo232`, `make swiftlink` or `make userport`. The `make desktop` target creates the Windows and macOS ZIPs. The `make release` target builds all eight files. See the [desktop build instructions](desktop/README.md#run-or-build-from-source) for the extra tools.
 
-To rebuild the PRG, use ACME 0.97 and GNU Make from the directory containing this README.
+To rebuild the native Ultimate PRG, use ACME 0.97 and GNU Make from the directory containing this README.
 
 ```sh
 make clean
@@ -204,7 +229,7 @@ make disk
 make test
 ```
 
-The tests run the assembled PRG on a 6502 emulated by py65. For the full suite, set `C64_ROM_DIR` to a directory with your own `basic-901226-01.bin` and `kernal-901227-03.bin`. The ROMs are excluded from this release. Without them the tests use simulated KERNAL calls and skip the ROM-dependent menu, keyboard and raster checks.
+The tests run the assembled programs on a 6502 emulated by py65. Serial tests include a model of the ACIA data and status registers and a timed 8N1 link for the User Port. For the full suite, set `C64_ROM_DIR` to a directory with your own `basic-901226-01.bin` and `kernal-901227-03.bin`. The ROMs are excluded from this release. Without them the tests use simulated KERNAL calls and skip the ROM-dependent menu, keyboard and raster checks.
 
 The test suite includes a TCP connection over localhost. Its models cover the UCI, IEC, CIA and VIC-II features used in the tests. Physical disk access, cartridge firmware behavior, audiovisual timing and a full RetroBBS session still need hardware verification.
 
@@ -212,8 +237,8 @@ See the [implementation notes](docs/implementation.md) and [Turbo56K protocol re
 
 ## Credits and license
 
-OmegaTerm is maintained by [emanuelelaface](https://github.com/emanuelelaface). It is based on [Retroterm](https://github.com/retrocomputacion/retroterm) by Jorge Castillo and Pablo Roldán. The upstream revision used for this port is `0d5479b28126868fcc5ac716855790625d7c2b38`. The [MIT license](LICENSE) preserves their copyright notice and accompanies the PRG.
+OmegaTerm is maintained by [emanuelelaface](https://github.com/emanuelelaface). It is based on [Retroterm](https://github.com/retrocomputacion/retroterm) by Jorge Castillo and Pablo Roldán. The upstream revision used for the initial UCI port is `0d5479b28126868fcc5ac716855790625d7c2b38`. The [MIT license](LICENSE) preserves their copyright notice and accompanies the PRG.
 
-The Ultimate Command Interface specifications and the UltimateTerm example in `ultimateii-dos-lib` by Scott Hutter and Francesco Sblendorio informed the native transport. The C64 client is written in 6502 assembly. Thanks to Microtown BBS and SolidState for the [public directory sources](directory/README.md).
+The three serial builds adapt the modem configuration, RTS gating and PCM playback techniques from Retroterm’s C64 source, `retroterm_univ.asm`. The Ultimate Command Interface specifications and the UltimateTerm example in `ultimateii-dos-lib` by Scott Hutter and Francesco Sblendorio informed the native transport. The C64 client is written in 6502 assembly. Thanks to Microtown BBS and SolidState for the [public directory sources](directory/README.md).
 
 The PAL display timing and layout tables in `source/muc_raster.asm` and `source/muc_layout.asm` are adapted from the Algorithm / Algotech D2S2 slideshow, file 00. Credit for the original sequence and artwork belongs to the demo authors. The server plugin, demo disks and slide data are distributed separately.

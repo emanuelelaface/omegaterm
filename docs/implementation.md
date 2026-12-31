@@ -1,5 +1,9 @@
 # OmegaTerm 1.0 implementation notes
 
+## Transport selection
+
+The assembler includes a single C64 transport per PRG. The [serial implementation](serial.md) uses the same command dispatcher, directory, screen modes, file handling and SID frame decoder. The UCI packet buffer, fast text bursts and Mahoney player are specific to the native Ultimate binary. The following network and identification details describe that binary.
+
 ## From the dialer to the socket
 
 The C64 accepts a hostname or IPv4 address with an optional decimal port. The dialer in `source/dialer.asm` trims spaces, recognizes optional ATD, ATDT and ATDP prefixes and builds a lowercase, NUL-terminated ASCII hostname. The port defaults to 6400. Redial stores the cleaned address.

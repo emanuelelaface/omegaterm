@@ -1,5 +1,12 @@
 ; OmegaTerm UCI for C64. ACME 0.97.
 ; Native TCP port of Retroterm by Jorge Castillo and Pablo Roldán. See LICENSE.
+; Select exactly one transport at assembly time. No ACIA emulation target.
+!ifndef SERIAL { SERIAL = 0 }
+!if SERIAL != 0 {
+    !if (SERIAL != 38) AND (SERIAL != 56) AND (SERIAL != 232) {
+        !error "Use SERIAL=38, 56 or 232"
+    }
+}
 !src "macros.asm"
 !src "symbols.asm"
 
@@ -96,7 +103,11 @@ copyTail
 moveEnd
 !src "escape.asm"
 !src "terminal.asm"
-!src "uci.asm"
+!if SERIAL = 0 {
+    !src "uci.asm"
+} else {
+    !src "serial.asm"
+}
 !src "display.asm"
 !src "petscii.asm"
 !src "irq.asm"
@@ -134,7 +145,11 @@ EXTRACODE
 !src "graphics.asm"
 !src "tables.asm"
 !src "support.asm"
-!src "sid_digi.asm"
+!if SERIAL = 0 {
+    !src "sid_digi.asm"
+} else {
+    !src "serial_setup.asm"
+}
 EXTRAEND
 !if EXTRAEND > pcmRing { !error "Upper code overlaps PCM buffer" }
 }

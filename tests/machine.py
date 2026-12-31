@@ -21,7 +21,8 @@ def u16(b):
     return int.from_bytes(b, 'little')
 
 class Bus:
-    def __init__(self):
+    def __init__(self, prg=PRG, labels=LABEL):
+        self.labels = labels
         self.ram = bytearray(65536)
         self.io = bytearray(4096)
         self.cpu = MPU(memory=self, pc=0x080e)
@@ -82,7 +83,7 @@ class Bus:
         self.fakeDrive = False
         self.keypress = False
         self.lastpc = deque(maxlen=12)
-        self.ram[0x801:0x801+len(PRG)-2] = PRG[2:]
+        self.ram[0x801:0x801+len(prg)-2] = prg[2:]
 
     def __getitem__(self, a):
         if a < 0xa000:
@@ -210,13 +211,13 @@ class Bus:
         return word(65535), b'02,NO DATA: 11'
 
     def get(self, name):
-        return self.ram[LABEL[name]]
+        return self.ram[self.labels[name]]
 
     def put(self, name, val):
-        self.ram[LABEL[name]] = val
+        self.ram[self.labels[name]] = val
 
     def mem(self, name, size):
-        a = LABEL[name]
+        a = self.labels[name]
         return self.ram[a:a+size]
 
     def return_from_call(self):
@@ -227,7 +228,7 @@ class Bus:
         if pc in (0xffba,0xffbd,0xffc0,0xffc3,0xffc6,0xffc9,0xffcc,0xffcf):
             self.file_calls.append(pc)
         if pc in (0xffb1, 0xff93, 0xffae):
-            r[0x90] = 0 if self.fakeDrive and r[LABEL['probeDev']] == 8 else 128
+            r[0x90] = 0 if self.fakeDrive and r[self.labels['probeDev']] == 8 else 128
         elif pc == 0xffba:
             r[0xb8] = c.a
             self.device, self.secondary = c.x, c.y
@@ -307,7 +308,7 @@ class Bus:
     def run(self, stop, limit=1_000_000):
         c = self.cpu
         if isinstance(stop, str):
-            stop = LABEL[stop]
+            stop = self.labels[stop]
         cond = stop if callable(stop) else None
         for _ in range(limit):
             pc = c.pc
@@ -351,10 +352,10 @@ class Bus:
     def feed(self, data, limits=(), limit=1_000_000):
         self.rx.extend(data)
         self.limits.extend(limits)
-        self.run(lambda b: b.cpu.pc == LABEL['IdleLoop'] and not b.rx and not b.state and not any(b.mem('rxLeft',2)),limit)
+        self.run(lambda b: b.cpu.pc == self.labels['IdleLoop'] and not b.rx and not b.state and not any(b.mem('rxLeft',2)),limit)
 
     def call(self, name, stop=0x222):
-        self.cpu.pc = LABEL[name]
+        self.cpu.pc = self.labels[name]
         self.cpu.stPushWord(stop-1)
         self.run(stop)
 

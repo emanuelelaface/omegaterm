@@ -156,8 +156,10 @@ wUseFont
     !for k,0,7 {
         !if k != 0 AND (k AND 1) = 0 { clc : adc #1 }
         sta wRaster+2+k*wStride
+!if SERIAL = 0 {
         sta wTwin+4+k*wTwinStep
         sta wTwin+13+k*wTwinStep
+}
     }
     rts
 
@@ -733,6 +735,7 @@ wBottomIrq
     sta $0315
     jmp IRQEXIT
 
+!if SERIAL = 0 {
 ; Fetch a short run of ordinary text from the current RX packet while
 ; RAM is visible at $fc00. Keep the final column, all PETSCII controls
 ; and all protocol bytes on the regular path. Interrupts are restored
@@ -877,3 +880,4 @@ wTwin
     iny
     iny
     jmp wPairs
+}

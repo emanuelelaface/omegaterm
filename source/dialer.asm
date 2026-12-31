@@ -43,6 +43,7 @@ menuControls
     +MenuOut address
 menuStatus
     +SetCursor 0,promptTop+1
+!if SERIAL = 0 {
     lda uciCmd
     cmp #$c9
     bne noInterface
@@ -94,6 +95,9 @@ showCode
     bne menuWait
     +MenuOut unknownHost
     jmp menuWait
+} else {
+    jsr serialMenu
+}
 menuWait
     lda #0
     sta reason
@@ -102,6 +106,10 @@ menuWait
     bne standardKey
     jmp directoryKey
 standardKey
+!if SERIAL != 0 {
+    jmp serialKey
+plainKey
+}
     cmp #$03
     bne +
     jmp ExitPrg
@@ -472,8 +480,16 @@ firstDigit !byte 0
 dots       !byte 0
 
 otBanner
+!if SERIAL = 0 {
     !text $93,$9f,$12," OMEGATERM ",$92,"MUC+SID ",$05,"ULTIMATE II+ TCP/IP",13
     !text $9a,"By EMANUELE LAFACE    TURBO56K 0.8 UCI",13,$9e,0
+} else {
+    !text $93,$9f,$12," OMEGATERM ",$92,$05
+!if SERIAL = 232 { !text " TURBO232   57600 8N1" }
+!if SERIAL = 38  { !text " SWIFTLINK  38400 8N1" }
+!if SERIAL = 56  { !text " USER PORT  57600 8N1" }
+    !text 13,$9a,"By EMANUELE LAFACE   TURBO56K 0.8",13,$9e,0
+}
 reloadHint  !text 13,$9f,"RELOAD OMEGATERM FOR THE BBS DIRECTORY",0
 connectKey  !text $9f,"F1",$05," CONNECT",0
 widthKey    !text $9f,"C",$05," COLUMNS "
@@ -481,11 +497,17 @@ widthDigit  !text "40",0
 wideReload  !text $96,"RELOAD FOR 80",0
 commonKeys  !text $9f,"             STOP",$05," BASIC",13
             ; No carriage return on the last row: it would scroll the header.
-            !text $9f,"RETURN",$05," REDIAL   ",$9f,"C=+F1",$05," MENU / HANG UP",$9a,0
+            !text $9f,"RETURN",$05," REDIAL   ",$9f,"C=+F1",$05
+!if SERIAL = 0 {
+            !text " MENU / HANG UP",$9a,0
+} else {
+            !text " BACK TO MENU",$9a,0
+}
 ask         !text $9f,"IP OR HOST:PORT   (DEFAULT 6400)",13
             !text "E.G. 192.168.1.50:6400   STOP CANCELS",13,$05,"> ",0
 connecting  !text $9f,"CONNECTING TO",13,$05,0
 badAddress  !text $96,"INVALID HOST OR PORT",0
+!if SERIAL = 0 {
 missing     !text $96,"ENABLE COMMAND INTERFACE ON ULTIMATE",0
 timedOut    !text $96,"UCI TIMEOUT OR INCOMPLETE DATA",0
 badStream   !text $96,"UCI ",0
@@ -500,6 +522,9 @@ tryAgain    !text 13,$05,"RETURN  RECONNECT",0
 skipped     !text $96,"SKIPPED BAD BLOCK - ",0
 fail        !text $96,"UCI ERROR ",0
 unknownHost !text " - HOST NOT FOUND",13,$05,"F1  TRY AGAIN WITH IP:PORT",0
+} else {
+!src "serial_menu.asm"
+}
 used        !byte 0
 port        !word 0
 twice       !word 0

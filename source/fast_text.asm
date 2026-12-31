@@ -1,6 +1,7 @@
 ; Fast path for a run of ordinary printable characters. Return to CharOut
 ; before the last column (scroll), controls, Turbo56K or an empty buffer.
 ; KERNAL is banked out here. Limit the IRQ blackout to a short burst.
+!if SERIAL = 0 {
 runText
     lda #16
     ldx rxLeft+1
@@ -66,6 +67,7 @@ textEnd
 textDone
     rts
 textCount !byte 0
+}
 ; Rebuild this scratch page at session entry and after the two users of
 ; $f300 (PAL viewer and extended digi player). Both text modes share it.
 petTable = $f300

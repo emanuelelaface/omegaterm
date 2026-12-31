@@ -97,7 +97,12 @@ buildID
     lda #24
     rts
 IDString
-    !text "RTOMEGATERM 1.0 UCI"
+!if SERIAL = 0   { !text "RTOMEGATERM 1.0 UCI" }
+; RetroBBS selects 7680 Hz by matching RETROTERM-SL before querying
+; the bitrate. Keep the compatible prefix and identify the Omega build.
+!if SERIAL = 38  { !text "RTRETROTERM-SL OMEGA64" }
+!if SERIAL = 232 { !text "RTOMEGATERM 1.0 232" }
+!if SERIAL = 56  { !text "RTOMEGATERM 1.0 UP" }
     !fill 22-(*-IDString),$20
     !byte $00,$08
 ; Banked out during dispatch. A single resident check prevents jumping
@@ -163,6 +168,7 @@ buildSetup
     txa
     rts
 
+!if SERIAL = 0 {
 prepareStores
     sec
     lda got
@@ -267,3 +273,4 @@ quietControl
     sta uciCtrl
 quietReturn
     rts
+}
