@@ -178,14 +178,14 @@ prepareStores
     sbc #0
     sta groupsHi
     txa
-    !for k,1,4 {
+    !for k,1,2 {
         lsr groupsHi
         ror
     }
     pha
     lda netPtr
     ldy netPtr+1
-    ; The 16 fast loads/stores stay unrolled. Patch their addresses
+    ; The four fast loads/stores stay unrolled. Patch their addresses
     ; once per UCI reply, in a loop to keep the permanent code small.
     ldx #0
 -   sta stores+4,x
@@ -201,10 +201,10 @@ prepareStores
     adc #1
     bcc +
     iny
-+   cpx #16*6
++   cpx #4*6
     bne -
     pla
-    tay                       ; 1..55 groups
+    tay                       ; 1..222 groups
     ldx #0
     rts
 

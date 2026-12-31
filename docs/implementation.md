@@ -100,7 +100,7 @@ The C64 identifier lets RetroBBS select PET64. The terminal accepts the speech o
 
 **PCM playback (`$83`).** Each incoming byte yields two samples, low nibble first. Eight pages of RAM form a ring buffer. The CIA1 timer A interrupt consumes one sample every 89 cycles on PAL and every 93 cycles on NTSC. Playback starts after three full pages, or sooner if the end marker arrives. A slow or stalled network can still cause audible gaps.
 
-**Mahoney playback (`$87`).** The C64 player writes the encoded levels to the physical SID. Desktop requests the PAL 8580 profile, converts register bytes to the midpoints of their input amplitude intervals and schedules mono buffers in Web Audio. It paces acknowledgements against queued playback and consumes outstanding records on cancellation. See the [stream format](turbo56k.md#omegaterm-mahoney-extension).
+**Mahoney playback (`$87`, `$88`).** The C64 player writes the encoded levels to the physical SID. Desktop requests the PAL 8580 profile, converts register bytes to the midpoints of their input amplitude intervals and schedules mono buffers in Web Audio. It paces acknowledgements against queued playback and consumes outstanding records on cancellation. At the high-rate UCI profile, 45/46 CPU cycles per sample are insufficient for the legacy IRQ plus the regular receive loop. For stable UCI Data Last replies, the bulk reader temporarily takes over the sample cursor, polls CIA1 timer A, plays a sample and transfers two FIFO bytes. It returns control to the timer IRQ for UCI command management and waits, tracks only complete initialized pages, and leaves the binary-to-text transition unchanged. Small repeated reads can starve the queue; the ordinary restart logic resumes when pages are available. See the [stream format](turbo56k.md#omegaterm-mahoney-extension).
 
 **SID playback (`$84`).** The player updates the SID at raster line 100 once per video frame. The low raster byte takes that value only once per frame on both PAL and NTSC. The first synchronization reply is sent at frame 50, then every 100 frames. Command `$85` supplies 25 register indices.
 
@@ -108,6 +108,7 @@ The C64 identifier lets RetroBBS select PET64. The terminal accepts the speech o
 
 | Region | Purpose |
 |---|---|
+| `$02C0–$02E6` | UCI-only command scratch, above SID data and drive filename |
 | `$0400–$07FF` | Text screen, sprite pointers and temporary disk buffer during a save |
 | `$0801` | BASIC loader and start address for received BASIC programs |
 | `$0900–$0EFF` | CRC tables and temporary disk save code |
@@ -125,7 +126,8 @@ The C64 identifier lets RetroBBS select PET64. The terminal accepts the speech o
 | `$A000–$BF3F` | Wide bitmap under BASIC ROM |
 | `$C000–$CFFF` | Entry point at SYS 49152, session management, parser, transport and text |
 | RAM under `$D000–$DFFF` | Overlay images and last address |
-| `$E000–$F3FF` | Audio, graphics, block transfers and support routines |
+| `$E000–$F2FF` | Audio, graphics, block transfers and support routines |
+| `$F300–$FBFF` | Mahoney queue (includes text lookup page, rebuilt after audio) |
 | `$F400–$FBFF` | PCM queue or temporary backup of low RAM while the menu or disk overlay is active |
 | `$FC00–$FF7B` | Receive buffer |
 | `$FF80–$FFF9` | Resident picture command guard |

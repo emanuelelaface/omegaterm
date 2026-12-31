@@ -1,4 +1,4 @@
-; Experimental OmegaTerm $87 v1. A fixed record comprises 768 register
+; OmegaTerm $87 (legacy) / $88 (high profile). A record comprises 768 register
 ; values. Only the last byte can signal EOF ($ff), replaced by its neighbour.
 ; $f300-$fbff is available with the display off. No external sample RAM.
 digiBase = $f300
@@ -7,13 +7,16 @@ digiSave = $63
 digiPage = $64
 digiCancel = $65
 digiEOF = $66
-digiPeriod = $67
-digiPeriods !byte 93,89,64,62  ; NTSC/PAL safe, NTSC/PAL fast
+digiPeriods !byte 93,89,64,62,46,45  ; NTSC/PAL 11, 16, 22 kHz profiles
 
 playDigi
     jsr audioKeys
     jsr GetParam
-    and #1
+    and #3
+    cmp #3
+    bcc +
+    lda #1
++
     asl
     ldx $02a6
     beq +
@@ -192,3 +195,13 @@ digiReturn
     lda digiSave
     rti
 digiEndCode
+
+pollWrap
+    inc pollRead+2
+    lda pollRead+2
+    cmp #>rxBase
+    bne +
+    lda #>digiBase
+    sta pollRead+2
++   dec pcmReady
+    jmp pollWait

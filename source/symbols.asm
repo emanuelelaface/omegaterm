@@ -75,3 +75,5 @@ directoryReleased = $c00c   ; resident workspace, initially zero
 slotSize = 36
 !if rxBase+packetSize > $fffa { !error "RX overlaps interrupt vectors" }
 !if pcmRing+$800 > rxBase { !error "PCM overlaps RX" }
+
+!if SERIAL = 0 { digiPeriod = $67 }

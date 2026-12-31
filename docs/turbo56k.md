@@ -44,7 +44,8 @@ $FF $91 $00 $06 $FE
 | `$84` | `132` | Starts chiptune streaming until receiving a data block with size `0`, or interrupted by the user
 | `$85` | `133` | `New v0.6`<br><br>Sets the stream and write order of the registers for SID streaming<br>**Parameters**<br> - Stream : 25 bytes
 | `$86` | `134` | `New v0.7`<br><br>Starts a file transfer (to be saved on a storage device client side)
-| `$87` | `135` | OmegaTerm Mahoney stream, one mode byte |
+| `$87` | `135` | OmegaTerm Mahoney legacy stream, one mode byte |
+| `$88` | `136` | OmegaTerm Mahoney high-rate capability and stream, one mode byte |
 
 <br>
 
@@ -60,23 +61,24 @@ $FF $91 $00 $06 $FE
 
 ### OmegaTerm serial clients
 
-The [serial programs](serial.md) return `01 0A` (SwiftLink) or `01 0B` (Turbo232 and User Port) for `A4 02`. All three return `02 00 09` for `A4 06`, indicating four-bit mono PCM clocked by the link. They return `80` for `A3 87`. Use `83` for PCM and `84` for SID register frames.
+The [serial programs](serial.md) return `01 0A` (SwiftLink) or `01 0B` (Turbo232 and User Port) for `A4 02`. All three return `02 00 09` for `A4 06`, indicating four-bit mono PCM clocked by the link. They return `80` for both `A3 87` and `A3 88`. Use `83` for PCM and `84` for SID register frames.
 
 ### OmegaTerm Mahoney extension
 
-A compatible server queries `FF A3 87 FE` at login. A reply of `01` means the terminal accepts command `87` with one parameter. The terminal ID alone does not establish support. Keep the `A4 06` audio descriptor for standard 4-bit PCM (`83`).
+A compatible server queries `FF A3 87 FE` at login. A reply of `01` means the terminal accepts command `87` with one parameter. The terminal ID alone does not establish support. Query `FF A3 88 FE` separately: only `01` permits high-rate mode. Desktop and legacy UCI clients do not advertise $88. Keep the `A4 06` audio descriptor for standard 4-bit PCM (`83`).
 
 | Direction | Bytes in hex | Meaning |
 |---|---|---|
-| Server to terminal | `FF 87 01` | Start fast playback. Mode bit 0 selects the fast rate. |
-| Terminal to server | `3E` on desktop | Low seven bits give the clock period. Bit 7 is clear for 8580 and set for 6581. Fast PAL uses 62 cycles, fast NTSC uses 64. |
+| Server to terminal | `FF 87 01` | Start legacy 16 kHz playback. Mode 00 selects ~11 kHz. |
+| Server to terminal | `FF 88 02` | Start high-rate playback only if A3 88 returned 01. |
+| Terminal to server | `3E` on desktop | Low seven bits give the clock period. Bit 7 is clear for 8580 and set for 6581. Legacy PAL uses 62 cycles, legacy NTSC uses 64. High-rate PAL uses 45 (2D), NTSC 46 (2E). |
 | Server to terminal | 768 bytes per record | Encoded SID register values. Only `FF` at offset 767 marks the final record. |
 | Terminal to server | `01` | One credit per complete non-final record while playing. |
 | Terminal to server | `FF` | Space requests cancellation. Finish any records already in transit and send the final record. |
 | Terminal to server | `00` | Final playback or cancellation complete. |
 | Server to terminal | `FE` | Leave command mode. This byte can follow the final record immediately. |
 
-Desktop requests the PAL 8580 profile. The fast rate is round(985248 / 62) = 15,891 Hz. A mode byte of `00` selects 89 cycles on desktop (11,070 Hz). A partial final record uses the chip's silence code for padding up to offset 766. The desktop decoder repeats sample 766 at the marker. Server SID03 limits the number of unacknowledged regular records to five.
+Desktop requests the PAL 8580 profile. The fast rate is round(985248 / 62) = 15,891 Hz. A mode byte of `00` selects 89 cycles on desktop (11,070 Hz). A partial final record uses the chip's silence code for padding up to offset 766. The desktop decoder repeats sample 766 at the marker. Server SID03 limits the number of unacknowledged regular records to five. SID04 retains five for legacy clients and permits eight for high-rate UCI. SID04 resamples to the exact clock rate reported by the client: 21,894 or 22,233 Hz for the high profile. The same calibrated 6581/8580 transfer curves and record framing are used.
 
 ### OmegaTerm MUCSUFLI extension
 

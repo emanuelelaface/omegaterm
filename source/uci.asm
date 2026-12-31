@@ -4,20 +4,22 @@ uciCtrl = $df1c
 uciCmd  = $df1d
 uciData = $df1e
 uciStat = $df1f
-socket    !byte 0
+socket = $02d8
 connected !byte 0
-netTicks  !byte 0
+netTicks = $02d9
 code      !text "00",0
-req       !word 0
-got       !word 0
-rxLeft    !word 0
-txOffset  !byte 0
-txLen     !byte 0
-txBuf     !fill 24,0
-operation !text "R"
+req = $02da
+got = $02dc
+rxLeft = $02de
+txOffset = $02e0
+txLen = $02e1
+; Native-only scratch in unused low RAM above SIDREGS and the drive filename.
+; The image viewer swaps this page back before resuming the UCI.
+txBuf = $02c0
+operation = $02e2
 fault     !text "0",0
-idleCount !byte 0
-flagWait  !byte 0
+idleCount = $02e3
+flagWait = $02e4
 recovery  !byte 0
 
 ; CIA2 B free runs at phi2/65536, even while the screen and IRQs are off.
@@ -125,7 +127,7 @@ needByte
     lda #'5'
     jmp netMalformed
 
-moreParts !byte 0
+moreParts = $02e6
 netPush
     lda #1
     sta uciCtrl
@@ -291,7 +293,7 @@ txRetry
 badWrite
     lda #'4'
     jmp netMalformed
-sent !byte 0
+sent = $02e5
 
 noData
     ; A nonblocking empty read and a socket error can both be reported
@@ -416,10 +418,26 @@ netRead
     lda moreParts
     beq +
     jmp splitRead
-+   ; The FIFO is stable in Data Last. Patch 16 absolute,X stores once
-    ; per full reply. X steps by 16, avoiding a pointer increment per byte.
-    ; Always leave 1..16 bytes for the checked tail, including on an exact
++   ; The FIFO is stable in Data Last. Patch four absolute,X stores once
+    ; per full reply. X steps by four, avoiding a pointer increment per byte.
+    ; Always leave 1..4 bytes for the checked tail, including on an exact
     ; page boundary. Short replies bypass setup entirely.
+    ; High profile: stable replies can be copied while polling CIA1.
+    lda netPtr+1
+    cmp #$f3
+    bcc normalRead
+    cmp #$fc
+    bcs normalRead
+    lda digiPeriod
+    cmp #47
+    bcs normalRead
+    lda pcmRunning
+    beq normalRead
+    lda pcmReady
+    cmp #3
+    bcc normalRead
+    jmp digiFastCopy
+normalRead
     ldy #0
     lda got+1
     bne burst
@@ -446,13 +464,13 @@ burstLoop
     bmi stores
     jsr needByte
 stores
-    !for k,0,15 {
+    !for k,0,3 {
         lda uciData
         sta $ffff,x
     }
     txa
     clc
-    adc #16
+    adc #4
     tax
     bcs nextPage
     dey
@@ -460,7 +478,7 @@ stores
     beq burstEnd
 nextPage
     ; Update each high byte. X must be zero when burstLoop resumes.
-    ldx #16*6
+    ldx #4*6
 -   inc stores+5-6,x
     txa
     sec
@@ -611,3 +629,68 @@ nextPart
 splitExtra
     lda #'6'
     jmp netMalformed
+
+; During stable Data Last reads, move two bytes per timer tick. The IRQ
+; uses a self-modifying cursor; Y owns that cursor only inside this loop.
+digiFastCopy
+    sei
+    ldy digiRead+1
+    lda digiRead+2
+    sta pollRead+2
+    lda netPtr
+    sta pollStore1+1
+    sta pollStore2+1
+    lda got+1
+    sta groupsHi
+pollPage
+    lda netPtr+1
+    sta pollStore1+2
+    sta pollStore2+2
+    ldx #0
+    lda groupsHi
+    bne +
+    lda got
+    and #$fe
+    beq pollFinish
+    bne ++
++   lda #0
+++  sta pollLimit+1
+    jsr needHeader             ; validate FIFO before starting each page
+pollWait
+    bit $dc0d
+    bpl pollWait
+pollRead
+    lda digiBase,y
+    sta $d418
+    iny
+    beq pollWrapJump
+    lda uciData
+pollStore1
+    sta $ff00,x
+    inx
+    lda uciData
+pollStore2
+    sta $ff00,x
+    inx
+pollLimit
+    cpx #0
+    bne pollWait
+    lda groupsHi
+    beq pollFinish
+    inc netPtr+1
+    dec groupsHi
+    jmp pollPage
+pollFinish
+    sty digiRead+1
+    lda pollRead+2
+    sta digiRead+2
+    cli
+    lda got
+    lsr
+    bcc +
+    txa
+    tay
+    jmp rxTail
++   jmp rxDone
+pollWrapJump
+    jmp pollWrap

@@ -20,7 +20,7 @@ def prepare(pal=1, old=False, wide=False):
     return b.connect()
 
 def encode(data, fast=1):
-    return b'\xff\x87'+bytes([fast])+data[:-1]+b'\xff\xfe'
+    return bytes([255,0x88 if fast==2 else 0x87,fast])+data[:-1]+b'\xff\xfe'
 
 class Digi(unittest.TestCase):
     def test_timing_and_profile(self):
@@ -90,3 +90,36 @@ class Digi(unittest.TestCase):
         self.assertEqual(b.mem('petTable',256),before)
         b.feed(b'\xff\xa3\x87\xfe')
         self.assertEqual(b.tx[-1],1)
+
+    def test_high_profile_pal_ntsc(self):
+        for pal, period in ((1,45),(0,46)):
+            with self.subTest(pal=pal):
+                b = prepare(pal)
+                data = payload(24)
+                b.feed(b'\xff\xa3\x88\xfe'+encode(data,2)+b'\xff\xa3\x82\xfe')
+                self.assertEqual(b.tx,bytes([1,period])+bytes([1])*23+b'\0\x02')
+                self.assertEqual(bytes(v for _,v in b.samples),data[:-1]+data[-2:-1])
+                gaps = [v[0]-u[0] for u,v in zip(b.samples,b.samples[1:])]
+                self.assertLess(max(gaps),period*3)
+                self.assertLess(abs(sum(gaps)/len(gaps)-period),0.75)
+                self.assertEqual(b.timer,0)
+                self.assertEqual(b.get('connected'),1)
+
+    def test_high_profile_fragment_recovery(self):
+        # Repeated small UCI replies can outrun the producer. There must
+        # never be unread/uninitialized samples, a stuck timer or lost suffix.
+        b = prepare(wide=True)
+        data = payload(9)
+        b.feed(encode(data,2)+b'ABCDEF\xff\xa3\x82\xfe',[173]*60)
+        self.assertEqual(bytes(v for _,v in b.samples),data[:-1]+data[-2:-1])
+        self.assertEqual(b.tx[-2:],bytes([0,2]))
+        self.assertEqual(codes(b)[:6],bytes(range(1,7)))
+        self.assertEqual(b.timer,0)
+
+    def test_high_cancel(self):
+        b = prepare()
+        b.keypress=True
+        b.feed(encode(payload(5),2)+b'\xff\xa3\x82\xfe',[256]*30)
+        self.assertIn(255,b.tx)
+        self.assertEqual(b.tx[-2:],bytes([0,2]))
+        self.assertEqual(b.timer,0)

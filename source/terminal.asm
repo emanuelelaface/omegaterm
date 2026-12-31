@@ -108,8 +108,8 @@ RestoreMachine
     rts
 
 !if SERIAL = 0 {
-bye !text $93,$8e,"OMEGATERM UCI - SYS 49152",$0d,0
-disconnected !text 13,$8e,$05,"TCP CLOSED. RETURN MENU / STOP BASIC",13,0
+bye !text $93,$8e,"OMEGA SYS49152",$0d,0
+disconnected !text 13,$8e,$05,"TCP CLOSED. RET/STOP",13,0
 
 } else {
 bye !text $93,$8e,"OMEGATERM SERIAL - SYS 49152",$0d,0

@@ -33,7 +33,9 @@ RUN
 
 ## Radio and podcasts
 
-For Ultimate and Desktop, a RetroBBS server with the OmegaTerm SID03 extension detects **Mahoney 16 kHz** at login. Choose a station or episode and press **Play**. Press **Space** to stop. The C64 uses its own SID and the Ultimate network interface. [OmegaTerm Desktop](desktop/README.md#mahoney-audio) decodes the stream in software. Other boards can still use the standard Turbo56K 4-bit PCM player.
+With the RetroBBS SID04 update, the native Ultimate client advertises **Mahoney 22 kHz** at login. It uses the C64's own SID; the Ultimate is used only for TCP/IP, without REU or cartridge audio. The actual sample rates are 21,894 Hz (PAL, 45 cycles) and 22,233 Hz (NTSC, 46 cycles). The legacy **Mahoney 16 kHz** profile remains available with SID03 servers and [OmegaTerm Desktop](desktop/README.md#mahoney-audio). Choose a station or episode and press **Play**. Press **Space** to stop. Other boards can still use the standard Turbo56K 4-bit PCM player.
+
+The 22 kHz profile has been tested with the assembled 6510 code and a simulated UCI; real-hardware listening is not yet verified. It requires a continuous supply of large UCI reads. Sustained small replies or slow network/firmware may cause pauses; the queue never deliberately plays unpublished samples. Set the server environment variable `OMEGA_SID_MAX_HZ=16000` before restarting RetroBBS if needed. No menu changes are required.
 
 The serial clients use standard Turbo56K PCM. SwiftLink carries up to 7,680 four-bit samples/s. Turbo232 and User Port carry up to 11,520. The live Mahoney extension carries one whole byte per sample and needs a faster link.
 

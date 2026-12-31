@@ -112,8 +112,9 @@ class Bus:
                     return 2
                 return 0
             if a == 0xdc0d and self.latch_irq:
+                v = 0x81 if self.pending_irq else 0
                 self.pending_irq = False
-                return 0x81
+                return v
             if a == 0xd012:
                 return ((self.cpu.processorCycles//63) % 312) & 255
             if a == 0xdc01:
