@@ -78,6 +78,20 @@ async function run() {
   await delay(70)
   assert.equal(await js('document.querySelector("#screen").width'),640)
   assert.equal(await js('document.querySelector("#screen").getContext("2d").getImageData(632,40,8,8).data.some((v,i)=>i%4===0 && v===255)'),true)
+  // Check the real Web Audio samples from a SID stream without a volume write.
+  await js(`globalThis.sidPeak=0
+    globalThis.copySamples=AudioBuffer.prototype.copyToChannel
+    AudioBuffer.prototype.copyToChannel=function(samples,...rest) {
+      for (const v of samples) sidPeak=Math.max(sidPeak,Math.abs(v))
+      return copySamples.call(this,samples,...rest)
+    }; true`)
+  socket.write(Buffer.from([255,132,7,0,0,0,82,32,33,240,255,...Array(49).fill([4,0,0,0,0,255]).flat()]))
+  await expect([1])
+  await wait('progress.innerText.includes("reSIDfp") && sidPeak>0.01')
+  await js('AudioBuffer.prototype.copyToChannel=copySamples; true')
+  await key(' ')
+  socket.write(Buffer.from([0,255,163,132,254]))
+  await expect([0])
   // Use real IPC and local TCP for automatic SID04 selection and SID03 compatibility. No audio
   // file or external server is required. The payload is digital silence.
   socket.write(Buffer.from([255,163,135,254,255,163,136,254,255,136,2]))
@@ -126,7 +140,7 @@ async function run() {
   await key('r')
   await wait('!home.hidden && notice.textContent.includes("refused")')
   assert.deepEqual(failures,[])
-  console.log('PASS Electron · directory, edit, persistence, real TCP, PETSCII, Turbo56K, escape, redial, Mahoney 22/16 kHz, audio cancel, refused connection')
+  console.log('PASS Electron · directory, edit, persistence, real TCP, PETSCII, Turbo56K, escape, redial, reSIDfp, Mahoney 22/16 kHz, audio cancel, refused connection')
 }
 const timeout=setTimeout(()=>{ console.error('Smoke test timed out',failures); app.exit(1) },30000)
 run().then(()=>{

@@ -1,4 +1,4 @@
-# OmegaTerm Desktop 1.0.3
+# OmegaTerm Desktop 1.0.4
 
 A PETSCII and Turbo56K 0.8 terminal by Emanuele Laface ([emanuelelaface](https://github.com/emanuelelaface)). The Electron main process opens a **direct TCP connection** from this computer to the BBS. No relay, browser extension, cartridge, ROM or serial adapter is required.
 
@@ -18,6 +18,12 @@ These are community builds. Windows packages have no publisher signature. macOS 
 4. Press **Esc** to hang up or **Ctrl+F1** or **F8** to leave even during an incoming file prompt. **R** redials from the directory.
 
 This is unencrypted raw TCP. Use a dedicated BBS password. There is no TLS, ANSI emulation, Telnet option negotiation or IAC escaping. The 116 preloaded destinations include hosts reported offline and hosts that use other protocols. Inclusion does not establish that a board is reachable or compatible. The directory is bundled from [the C64 snapshot](https://github.com/emanuelelaface/omegaterm/tree/main/directory) with thanks to Microtown BBS and SolidState.
+
+## HVSC and SID playback
+
+Start a SID from HVSC as usual. **SID · reSIDfp 8580** indicates that the desktop app is rendering the Turbo56K register stream locally with reSIDfp. Press **Space** to stop or **Ctrl+M** to toggle sound. The emulator is bundled with the app.
+
+Each track starts with the master volume at 15, matching the C64 terminal. This covers tracks whose initial volume is missing from the stream. All later volume writes are honored, including fades and silence. The BBS supplies register changes at 50 frames/s. Exact timing within a frame and other missing initialization writes cannot be recovered from this stream.
 
 ## Mahoney audio
 
@@ -54,7 +60,7 @@ Directory changes, the last dialed address, column width, audio and scanlines ar
 - Two original 8×8 bitmap character sets, PETSCII editing, reverse video, 16 colors, cursor control, windows and scrolling. Glyphs differ slightly from a stock character ROM.
 - OmegaTerm Desktop uses direct TCP and reports the same 22-byte padded ID `RTOMEGATERM 1.0 UCI` and version bytes `00 08` as the cartridge edition. Turbo56K `$A4 01` reports the selected dimensions. The terminal preserves line breaks sent by the BBS, including those at column 40.
 - Turbo56K memory blocks use an isolated 64 KiB array. Hires, multicolor, split screens, drawing commands and direct writes to the 40-column matrix are supported. The 80-column text buffer is separate. Use 40 columns for direct screen dumps.
-- Mono PCM plays low nibble first in the 11 kHz rate class. A three-voice PAL synthesizer approximates SID register streams at 50 frames/s. Filters, combined waveforms and timing differ from the physical chip. Hardware speech output is unavailable.
+- Mono PCM plays low nibble first in the 11 kHz rate class. reSIDfp emulates a PAL 8580 and produces mono audio at 44.1 kHz. Hardware speech output is unavailable.
 - File transfers ask for consent, verify CRC-16 on blocks up to 256 bytes and offer a native save dialog after completion. Transfers are limited to 16 MiB and 65,536 blocks. A memory transfer starting at $0801 exposes **Save PRG** for that block. OmegaTerm does not run downloaded code or emulate the BASIC interpreter.
 
 ## Run or build from source
@@ -74,7 +80,7 @@ npm run smoke
 npm run pack
 ```
 
-The Node tests cover the protocol, display, keyboard, directory, file blocks and audio. The smoke test opens a real Electron window with a temporary profile and a TCP listener on loopback. It checks persistence, IPC, a partial transfer, hang-up, redial, Mahoney playback, Space cancellation and a refused connection. It needs a graphical desktop. The existing `tools/bench_server.py` at the repository root also works. Run it with `--columns` and dial `127.0.0.1:6400`.
+The Node tests cover the protocol, display, keyboard, directory, file blocks and audio. The smoke test opens a real Electron window with a temporary profile and a TCP listener on loopback. It checks persistence, IPC, a partial transfer, hang-up, redial, reSIDfp audio samples, Mahoney playback, Space cancellation and a refused connection. It needs a graphical desktop. The existing `tools/bench_server.py` at the repository root also works. Run it with `--columns` and dial `127.0.0.1:6400`.
 
 From the **repository root**, `make desktop` builds and verifies the Windows x64, macOS arm64 and macOS x64 ZIPs in `build/`. It installs the locked npm dependencies, runs the Node tests and checks each Electron download against the SHA-256 hashes in the pinned npm package. Use Python 3.10+, Node.js 24, npm, Make, curl, zip and unzip on macOS or Linux. For macOS targets, install the Xcode command line tools on a Mac or set `RCODESIGN` to the path of `rcodesign` on Linux. For offline runtime downloads, point `ELECTRON_ZIP_DIR` at a directory containing the original Electron ZIPs.
 
@@ -84,4 +90,6 @@ The host-specific `npm run pack` command creates a portable application director
 
 ## License
 
-MIT. See LICENSE-OmegaTerm.txt in the portable distribution or the [project license](https://github.com/emanuelelaface/omegaterm/blob/main/LICENSE). Based on the protocol and behavior of OmegaTerm for C64 and Retroterm by Jorge Castillo and Pablo Roldán. Electron and Chromium notices accompany the runtime.
+The original OmegaTerm code remains under MIT. This desktop distribution includes [reSIDfp 1.3.1](residfp/README.md) under GPL-2.0-or-later. The combined application is distributed under GPL-2.0-or-later with the source, build scripts and LICENSE-reSIDfp.txt included.
+
+See LICENSE-OmegaTerm.txt in the portable distribution or the [project license](https://github.com/emanuelelaface/omegaterm/blob/main/LICENSE). Based on the protocol and behavior of OmegaTerm for C64 and Retroterm by Jorge Castillo and Pablo Roldán. Electron and Chromium notices accompany the runtime.

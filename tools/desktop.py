@@ -84,7 +84,9 @@ def verify(archive, platform, arch):
             raise ValueError('Unexpected application version')
         for path in ['main.cjs', 'network.cjs', 'preload.cjs', 'ui/protocol.mjs',
                      'ui/mucsufli.mjs', 'ui/screen.mjs', 'ui/index.html',
-                     'ui/app.mjs', 'ui/audio.mjs', 'ui/mahoney.mjs']:
+                     'ui/app.mjs', 'ui/audio.mjs', 'ui/mahoney.mjs', 'ui/residfp-wasm.mjs',
+                     'residfp/COPYING', 'residfp/README.md', 'residfp/bridge.cpp',
+                     'residfp/build.py', 'residfp/libresidfp-1.3.1.tar.gz']:
             if z.read(app + path) != (APP / path).read_bytes():
                 raise ValueError(f'Incorrect application file {path}')
         if z.read(app + 'boards.csv') != (ROOT / 'directory/boards.csv').read_bytes():

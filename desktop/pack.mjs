@@ -26,7 +26,12 @@ const resources=mac ? contents+'/Resources' : root+'/resources'
 const dest=resources+'/app'
 fs.rmSync(resources+'/default_app.asar',{force:true})
 fs.mkdirSync(dest)
-for (const f of ['main.cjs','network.cjs','preload.cjs','ui']) copy(f,dest+'/'+f)
+for (const f of ['main.cjs','network.cjs','preload.cjs','ui','residfp']) copy(f,dest+'/'+f)
+// Keep the module's corresponding source and rebuild instructions with it.
+for (const f of ['pack.mjs','icon256.png','package.json','package-lock.json','README.md'])
+  copy(f,dest+'/residfp/desktop-build/'+f)
+copy('../tools/desktop.py',dest+'/residfp/desktop-build/desktop.py')
+copy('residfp/COPYING',root+'/LICENSE-reSIDfp.txt')
 copy('../directory/boards.csv',dest+'/boards.csv')
 copy('../LICENSE',dest+'/LICENSE')
 copy('../LICENSE',root+'/LICENSE-OmegaTerm.txt')

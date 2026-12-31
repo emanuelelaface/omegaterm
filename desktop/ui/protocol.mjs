@@ -104,7 +104,7 @@ export class Terminal {
         this.state=this.stream=op===0x83 ? 'pcm' : 'sid'
         this.cancel=false
         this.frames=0
-        this.io.audio?.begin()
+        this.io.audio?.begin(this.stream)
         break
       case 0x85: this.order=p.every(v=>v<25) ? p : defaultOrder(); break
       case 0x86: this.startFile(); break
@@ -117,7 +117,7 @@ export class Terminal {
         this.stream='mahoney'
         this.cancel=false
         this.mahoneyRate=Math.round(985248/period)
-        this.io.audio?.begin()
+        this.io.audio?.begin(this.stream)
         this.answer(period)
         this.read(RECORD_SIZE,data=>this.mahoneyRecord(data))
         break
