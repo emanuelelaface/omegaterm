@@ -78,17 +78,17 @@ async function run() {
   await delay(70)
   assert.equal(await js('document.querySelector("#screen").width'),640)
   assert.equal(await js('document.querySelector("#screen").getContext("2d").getImageData(632,40,8,8).data.some((v,i)=>i%4===0 && v===255)'),true)
-  // Use real IPC and local TCP for automatic SID03 selection. No audio
+  // Use real IPC and local TCP for automatic SID04 selection and SID03 compatibility. No audio
   // file or external server is required. The payload is digital silence.
-  socket.write(Buffer.from([255,163,135,254,255,135,1]))
-  await expect([1,62])
+  socket.write(Buffer.from([255,163,135,254,255,163,136,254,255,136,2]))
+  await expect([1,1,45])
   const record=Buffer.alloc(768,0x37)
   const last=Buffer.from(record)
   last[767]=255
   socket.write(record.subarray(0,45))
   socket.write(record.subarray(45))
   await expect([1])
-  await wait('progress.innerText.includes("Mahoney 16 kHz")')
+  await wait('progress.innerText.includes("Mahoney 22 kHz")')
   await key(' ')
   await expect([255])
   socket.write(Buffer.concat([record,last,Buffer.from([254,255,163,130,254])]))
@@ -126,7 +126,7 @@ async function run() {
   await key('r')
   await wait('!home.hidden && notice.textContent.includes("refused")')
   assert.deepEqual(failures,[])
-  console.log('PASS Electron · directory, edit, persistence, real TCP, PETSCII, Turbo56K, escape, redial, Mahoney 16 kHz, audio cancel, refused connection')
+  console.log('PASS Electron · directory, edit, persistence, real TCP, PETSCII, Turbo56K, escape, redial, Mahoney 22/16 kHz, audio cancel, refused connection')
 }
 const timeout=setTimeout(()=>{ console.error('Smoke test timed out',failures); app.exit(1) },30000)
 run().then(()=>{

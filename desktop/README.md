@@ -1,4 +1,4 @@
-# OmegaTerm Desktop 1.0.2
+# OmegaTerm Desktop 1.0.3
 
 A PETSCII and Turbo56K 0.8 terminal by Emanuele Laface ([emanuelelaface](https://github.com/emanuelelaface)). The Electron main process opens a **direct TCP connection** from this computer to the BBS. No relay, browser extension, cartridge, ROM or serial adapter is required.
 
@@ -21,9 +21,9 @@ This is unencrypted raw TCP. Use a dedicated BBS password. There is no TLS, ANSI
 
 ## Mahoney audio
 
-Connect to a RetroBBS server running the OmegaTerm SID03 extension. It checks audio support at login. In **Radio** or **Podcast**, select a stream and press **Play**. The status line shows **Mahoney 16 kHz** during playback. Press **Space** to stop or **Ctrl+M** to toggle sound. Both 40 and 80 columns work.
+The server checks audio support at login. In **Radio** or **Podcast**, select a stream and press **Play**. With SID04 the status line shows **Mahoney 22 kHz** during playback. A SID03 server or one configured with `OMEGA_SID_MAX_HZ=16000` selects **Mahoney 16 kHz**. Press **Space** to stop or **Ctrl+M** to toggle sound. Both 40 and 80 columns work.
 
-The desktop client requests PAL 8580 data at 15,891 samples/s and converts the SID volume codes to mono audio in software. The analogue sound of a physical SID can differ. The computer needs no cartridge, SID or local FFmpeg installation. Standard Turbo56K PCM still plays as **PCM 4-bit 11 kHz** on boards using the original command. The BBS selects the format of the stream.
+The desktop client requests PAL 8580 data at 21,894 samples/s (SID04) or 15,891 samples/s (SID03) and converts the SID volume codes to mono audio in software. The analogue sound of a physical SID can differ. The computer needs no cartridge, SID or local FFmpeg installation. Standard Turbo56K PCM still plays as **PCM 4-bit 11 kHz** on boards using the original command. The BBS selects the format of the stream.
 
 ## MUCSUFLI pictures
 

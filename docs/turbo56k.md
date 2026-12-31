@@ -65,20 +65,20 @@ The [serial programs](serial.md) return `01 0A` (SwiftLink) or `01 0B` (Turbo232
 
 ### OmegaTerm Mahoney extension
 
-A compatible server queries `FF A3 87 FE` at login. A reply of `01` means the terminal accepts command `87` with one parameter. The terminal ID alone does not establish support. Query `FF A3 88 FE` separately: only `01` permits high-rate mode. Desktop and legacy UCI clients do not advertise $88. Keep the `A4 06` audio descriptor for standard 4-bit PCM (`83`).
+A compatible server queries `FF A3 87 FE` at login. A reply of `01` means the terminal accepts command `87` with one parameter. The terminal ID alone does not establish support. Query `FF A3 88 FE` separately: only `01` permits high-rate mode. Desktop 1.0.3 and the SID04 native UCI client advertise `$88`. Older versions can still negotiate `$87`. Keep the `A4 06` audio descriptor for standard 4-bit PCM (`83`).
 
 | Direction | Bytes in hex | Meaning |
 |---|---|---|
 | Server to terminal | `FF 87 01` | Start legacy 16 kHz playback. Mode 00 selects ~11 kHz. |
 | Server to terminal | `FF 88 02` | Start high-rate playback only if A3 88 returned 01. |
-| Terminal to server | `3E` on desktop | Low seven bits give the clock period. Bit 7 is clear for 8580 and set for 6581. Legacy PAL uses 62 cycles, legacy NTSC uses 64. High-rate PAL uses 45 (2D), NTSC 46 (2E). |
+| Terminal to server | `2D` or `3E` on desktop | Low seven bits give the clock period. Bit 7 is clear for 8580 and set for 6581. Legacy PAL uses 62 cycles, legacy NTSC uses 64. High-rate PAL uses 45 (2D), NTSC 46 (2E). |
 | Server to terminal | 768 bytes per record | Encoded SID register values. Only `FF` at offset 767 marks the final record. |
 | Terminal to server | `01` | One credit per complete non-final record while playing. |
 | Terminal to server | `FF` | Space requests cancellation. Finish any records already in transit and send the final record. |
 | Terminal to server | `00` | Final playback or cancellation complete. |
 | Server to terminal | `FE` | Leave command mode. This byte can follow the final record immediately. |
 
-Desktop requests the PAL 8580 profile. The fast rate is round(985248 / 62) = 15,891 Hz. A mode byte of `00` selects 89 cycles on desktop (11,070 Hz). A partial final record uses the chip's silence code for padding up to offset 766. The desktop decoder repeats sample 766 at the marker. Server SID03 limits the number of unacknowledged regular records to five. SID04 retains five for legacy clients and permits eight for high-rate UCI. SID04 resamples to the exact clock rate reported by the client: 21,894 or 22,233 Hz for the high profile. The same calibrated 6581/8580 transfer curves and record framing are used.
+Desktop requests the PAL 8580 profile. The high rate is round(985248 / 45) = 21,894 Hz. The legacy fast rate is round(985248 / 62) = 15,891 Hz. A mode byte of `00` selects 89 cycles on desktop (11,070 Hz). A partial final record uses the chip's silence code for padding up to offset 766. The desktop decoder repeats sample 766 at the marker. Server SID03 limits the number of unacknowledged regular records to five. SID04 retains five for legacy clients and permits eight for high-rate UCI. SID04 resamples to the exact clock rate reported by the client: 21,894 or 22,233 Hz for the high profile. The same calibrated 6581/8580 transfer curves and record framing are used.
 
 ### OmegaTerm MUCSUFLI extension
 

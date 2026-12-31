@@ -6,6 +6,7 @@ import {decodeMahoney, RECORD_SIZE} from '../ui/mahoney.mjs'
 
 const cmd=(...args)=>[0xff,...args,0xfe]
 const fast=[0xff,0x87,1]
+const high=[0xff,0x88,2]
 const block=new Uint8Array(768).fill(0x37)
 block.set([0,254,255,0x9f,0x37,0x0f,0x01])
 block[766]=0x57
@@ -28,10 +29,10 @@ function client(cols=40) {
   return {term,tx,audio,feed}
 }
 
-test('SID03 query is distinct from the native PCM descriptor',()=>{
+test('SID04 and SID03 queries are distinct from the native PCM descriptor',()=>{
   const {feed,tx}=client()
   feed([...cmd(0xa2),...cmd(0xa4,6),...cmd(0xa3,0x87),...cmd(0xa3,0x88)],1)
-  assert.deepEqual(tx,[...id,2,0,17,1,128])
+  assert.deepEqual(tx,[...id,2,0,17,1,1])
 })
 test('8580 inverse curve has a true zero and 88 distinct levels',()=>{
   const codes=Uint8Array.from({length:RECORD_SIZE},(_,i)=>i&255)
@@ -44,6 +45,19 @@ test('8580 inverse curve has a true zero and 88 distinct levels',()=>{
   assert.ok(pcm.every(x=>Number.isFinite(x) && Math.abs(x)<1))
 })
 for (const cols of [40,80]) {
+  test(cols+' cols, SID04 selection, PAL timing, repeat with SID03 and return to text',()=>{
+    for (const step of [1,2,57,767,768,1280,65536]) {
+      const {term,feed,tx,audio}=client(cols)
+      feed([...cmd(0xa3,0x87),...cmd(0xa3,0x88),...high,...block,...eof,254,
+            ...fast,...eof,254,...cmd(0xa3,0x82)],step)
+      assert.deepEqual(tx,[1,1,45,1,0,62,0,2])
+      assert.deepEqual(audio.records.map(r=>r.hz),[21894,21894,15891])
+      assert.deepEqual(audio.records[1].pcm,audio.records[2].pcm)
+      assert.equal(audio.ends,2)
+      assert.equal(term.state,'text')
+      assert.equal(term.stream,null)
+    }
+  })
   test(cols+' cols, fragmented Mahoney records, embedded command bytes, repeated play and suffix',()=>{
     for (const step of [1,2,57,767,768,1280,65536]) {
       const {term,feed,tx,audio}=client(cols)
@@ -104,4 +118,34 @@ test('unavailable audio output still paces live TCP data',()=>{
   assert.ok(player.ahead>0.15 && player.ahead<0.25)
   player.stop()
   assert.ok(player.ahead<=0)
+})
+
+test('SID04 stops once and discards a full eight-record window without granting extra credits',()=>{
+  const {term,feed,tx,audio}=client()
+  feed([...high,...block,...block.slice(0,200)])
+  term.stopAudio()
+  term.stopAudio()
+  feed([...block.slice(200),...Array(7).fill([...block]).flat(),...eof,254,...cmd(0xa3,0x88)],41)
+  assert.deepEqual(tx,[45,1,255,0,1])
+  assert.equal(audio.records.length,1)
+  assert.equal(audio.stops,1)
+  assert.equal(term.state,'text')
+})
+
+test('SID04 output schedules 768 samples at 21894 Hz and waits for playback before EOF',()=>{
+  const {term,feed,tx,audio}=client()
+  feed(high)
+  audio.ahead=0.25
+  assert.equal(term.consume(block),0)
+  audio.ahead=0.11
+  feed([...block,...eof])
+  assert.equal(term.state,'drain')
+  assert.deepEqual(tx,[45,1])
+  assert.equal(audio.records[0].pcm.length,768)
+  assert.equal(audio.records[0].hz,21894)
+  audio.ahead=0
+  term.pollAudio()
+  assert.deepEqual(tx,[45,1,0])
+  feed([254])
+  assert.equal(term.state,'text')
 })

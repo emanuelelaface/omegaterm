@@ -6,7 +6,7 @@ import {SIZE as MUC_SIZE, renderMuc} from './mucsufli.mjs'
 // are unsupported. $A1 consumes legacy speech text until screen selection.
 const parameters = new Map()
 for (const [first, row] of [
-  [0x80,[2,1,2,0,0,25,0,1]], [0x90,[3,2,3,4]], [0x98,[0,2,5,9,10,9,5]],
+  [0x80,[2,1,2,0,0,25,0,1,1]], [0x90,[3,2,3,4]], [0x98,[0,2,5,9,10,9,5]],
   [0xa0,[0,0,0,1,1]], [0xb0,[2,2,1,2,0,2,1,1]]
 ]) row.forEach((v,i)=>parameters.set(first+i,v))
 
@@ -108,10 +108,12 @@ export class Terminal {
         break
       case 0x85: this.order=p.every(v=>v<25) ? p : defaultOrder(); break
       case 0x86: this.startFile(); break
-      case 0x87: {
+      case 0x87: case 0x88: {
         // PAL 8580. Bit 7 clear selects the 8580 curve. The clock period
         // selects the exact sample rate used by the server's resampler.
-        const period=(p[0]&1) ? 62 : 89
+        // $88 mode 2 uses 45 PAL cycles. Keep $87 mode semantics for
+        // older servers, including the 89-cycle low-rate mode.
+        const period=op===0x88 && p[0]===2 ? 45 : (p[0]&1) ? 62 : 89
         this.stream='mahoney'
         this.cancel=false
         this.mahoneyRate=Math.round(985248/period)

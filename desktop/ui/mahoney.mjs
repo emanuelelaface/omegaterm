@@ -1,4 +1,4 @@
-// OmegaTerm $87, the 8580 transfer curve used by OmegaBBS SID03.
+// OmegaTerm $87/$88, the 8580 transfer curve shared by SID03 and SID04.
 // The SID register is nonlinear. Each entry is the midpoint of the
 // input interval for that code, relative to unsigned PCM silence (128).
 // Omitted codes decode to silence. No chip ROM or cartridge is needed.

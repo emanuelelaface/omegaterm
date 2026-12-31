@@ -1,7 +1,7 @@
 {
   "name": "omegaterm",
   "productName": "OmegaTerm",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "A direct TCP PETSCII and Turbo56K desktop terminal",
   "author": "emanuelelaface",
   "license": "MIT",
