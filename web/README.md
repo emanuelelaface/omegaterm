@@ -111,22 +111,6 @@ After changing the service file, copy it again and run `sudo systemctl daemon-re
 
 The boards see the address of your web server, whoever is calling. A name in the list that points into a private network is refused, unless it is in `LOCAL_BOARDS`. Do not replace the list with a gateway that calls any address: it would be an open proxy.
 
-### Show your callers
-
-The list can show how many callers your own BBS has at the moment, and how many visits it has had. [Omega64 BBS](https://github.com/emanuelelaface/retrobbs) publishes these numbers by itself. Put this line in the site, next to the other `ProxyPass`, and restart Apache:
-
-```apache
-ProxyPass /bbs.json http://127.0.0.1:16401/ retry=0
-```
-
-For another BBS, serve this from `/bbs.json`:
-
-```json
-{"name": "Omega64 BBS", "online": 2, "visits": 1234}
-```
-
-The numbers show next to the BBS of that name in the list. Case, spaces and punctuation do not matter. The page reads them again every 20 seconds. Without `/bbs.json` it shows none.
-
 ### If a call fails
 
 | What you see | Where to look |

@@ -17,7 +17,7 @@ function persist() {
   catch { notice('Preferences are only available for this session') }
 }
 const boards=directory(await net.catalog())
-let index=0, attempt=0, call=null, callers=null, noticeTimer, aimTimer
+let index=0, attempt=0, call=null, noticeTimer, aimTimer
 const touch=matchMedia('(pointer:coarse)'), upright=matchMedia('(orientation:portrait)')
 const side=()=>upright.matches ? 'portrait' : 'landscape'
 const label=n=>String(n).padStart(2,'0')
@@ -82,7 +82,6 @@ function select(i,step=-1) {
   $('list').replaceChildren()
   boards.slice(page*5,page*5+5).filter(board=>board.address).forEach((board,k)=>{
     const button=node('button',undefined,'board')
-    button.dataset.name=plain(board.name)
     const text=node('span',undefined,'identity')
     text.append(node('b',board.name),node('small',board.address))
     button.append(node('span',k+1,'number'),text,node('span','CONNECT','connect'))
@@ -92,24 +91,6 @@ function select(i,step=-1) {
     $('list').append(button)
   })
   highlight(index)
-  showCallers()
-}
-// The BBS of this server can say how many callers it has. They show next to its name
-const plain=name=>name.toLowerCase().replace(/[^a-z0-9]/g,'')
-function showCallers() {
-  $('list').querySelector('.callers')?.remove()
-  const row=callers && $('list').querySelector(`[data-name="${plain(callers.name)}"] .identity`)
-  if (!row) return
-  const el=node('small',undefined,callers.online ? 'callers open' : 'callers')
-  el.append(node('span',callers.online+' online'),` ${callers.visits.toLocaleString('en')} visits`)
-  row.append(el)
-}
-async function countCallers() {
-  if (call || document.hidden) return
-  const answer=await fetch('bbs.json',{cache:'no-store',signal:AbortSignal.timeout(8000)}).catch(()=>null)
-  if (answer?.status===404) clearInterval(counting)
-  callers=answer?.ok ? await answer.json().catch(()=>null) : null
-  showCallers()
 }
 function choose(i) {
   if (!boards[i].address) return
@@ -329,8 +310,6 @@ function hangup(message='') {
   $('stats').textContent='TCP/IP  ·  Turbo56K 0.8'
   prefs()
   notice(message)
-  // The BBS takes a moment to notice
-  setTimeout(countCallers,2500)
 }
 $('hangup').onclick=()=>hangup()
 
@@ -457,6 +436,3 @@ new ResizeObserver(()=>{ if ($('sky').clientHeight) landscape($('sky')) }).obser
 $('pageCount').textContent=label(boards.length/5)
 prefs()
 select(0)
-const counting=setInterval(countCallers,20000)
-document.addEventListener('visibilitychange',countCallers)
-countCallers()

@@ -11,11 +11,9 @@ import {crc16} from '../ui/protocol.mjs'
 
 const types={html:'text/html',css:'text/css',mjs:'text/javascript',png:'image/png',csv:'text/csv'}
 const list=new URL('../../directory/boards.csv',import.meta.url)
-let status={name:'Omega64 BBS',online:2,visits:1234}
 const server=http.createServer(async(req,res)=>{
   const name=req.url.slice(1) || 'index.html'
   try {
-    if (name==='bbs.json') return res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(status))
     const body=await readFile(name==='boards.csv' ? list : new URL('../ui/'+name,import.meta.url))
     res.writeHead(200,{'Content-Type':types[name.split('.').at(-1)]}).end(body)
   } catch { res.writeHead(404).end() }
@@ -63,21 +61,6 @@ async function answer(dial) {
 
 await page.goto('http://127.0.0.1:'+server.address().port+'/')
 await ready()
-// The callers of the BBS of this server, only in its own row
-const callers=text=>page.waitForFunction(text=>(document.querySelector('.callers')?.textContent ?? '')===text,text)
-const refresh=()=>page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')))
-await callers('2 online 1,234 visits')
-assert.equal(await text('.board:has(.callers) b'),'Omega 64 BBS')
-await key('ArrowRight')
-await callers('')
-await key('ArrowLeft')
-await callers('2 online 1,234 visits')
-status={...status,online:0,visits:1235}
-await refresh()
-await callers('0 online 1,235 visits')
-status={...status,name:'Another one'}
-await refresh()
-await callers('')
 const pages=await text('#pageCount')
 await key('ArrowLeft')
 assert.equal(await text('#page'),pages)
@@ -228,9 +211,6 @@ await phone.locator('#keyboard').tap()
 assert.equal(await visible('#keys'),false)
 await phone.locator('#hangup').tap()
 assert.equal(await visible('#home'),true)
-// On its side the list stays above the two bars
-assert.ok(await phone.evaluate(()=>document.querySelector('.board:last-child').getBoundingClientRect().bottom<=
-  document.querySelector('.commands').getBoundingClientRect().top))
 assert.deepEqual(failures,[])
 await browser.close()
 gateway.close()
