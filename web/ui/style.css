@@ -17,7 +17,9 @@ button {display:inline-flex; align-items:center; justify-content:center; gap:0.6
   background:none; cursor:pointer; padding:0; white-space:nowrap; line-height:1.2}
 button:hover:not(:disabled) {color:var(--aqua)}
 button:disabled {opacity:.45;cursor:default}
-button:focus-visible, input:focus {outline:2px solid var(--aqua);outline-offset:3px}
+button:focus-visible, a:focus-visible, input:focus {outline:2px solid var(--aqua);outline-offset:3px}
+a {color:var(--blue);text-underline-offset:.25em}
+a:hover {color:var(--aqua)}
 svg {fill:currentColor; shape-rendering:crispEdges}
 canvas {image-rendering:pixelated;display:block}
 header {position:relative; display:flex; align-items:center; padding:0 var(--pad);
@@ -67,7 +69,7 @@ footer {height:clamp(42px,7.3vh,85px); padding:0 var(--pad); background:#171b39;
 #state.dialing {color:var(--amber)}
 #stats {white-space:nowrap}
 .toggle {display:flex;border:1px solid #414a79; font-weight:bold}
-.toggle button {padding:.37em .62em}
+.toggle button {padding:.37em .62em;gap:0}
 .toggle button[aria-pressed=true] {color:#111533; background:#aebaff;opacity:1}
 .icon {height:2em;width:1.65em}
 .icon svg {width:1.3em}
@@ -99,6 +101,8 @@ footer {height:clamp(42px,7.3vh,85px); padding:0 var(--pad); background:#171b39;
 @media(pointer:coarse) {
   #sessionKeys {order:-1;border-top:0;border-bottom:1px solid var(--line)}
   #sessionKeys kbd {display:none}
+  /* Too close to the space bar */
+  #session:not([hidden])+footer a {display:none}
   .shortcut b {white-space:nowrap}
   .shortcut span {text-align:right}
   /* A tapped button keeps the look of the mouse over it */
@@ -108,10 +112,8 @@ footer {height:clamp(42px,7.3vh,85px); padding:0 var(--pad); background:#171b39;
   :root {--pad:16px}
   #stats {display:none}
 }
-@media(max-width:350px) {
-  footer {gap:10px}
-  #crt {display:none}
-}
+@media(max-width:430px) { .toggle span {display:none} }
+@media(max-width:350px) { #crt {display:none} }
 /* The screen keeps the whole width. The keyboard takes what is left */
 @media(orientation:portrait) {
   .typing #monitor {flex:1 0 62.5vw}

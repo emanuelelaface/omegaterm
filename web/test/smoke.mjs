@@ -34,7 +34,7 @@ async function open(options) {
 const page=await open({viewport:{width:1000,height:760}})
 const key=k=>page.keyboard.press(k)
 // Whether the page leaves a key to the browser
-const free=key=>page.evaluate(key=>document.body.dispatchEvent(
+const free=key=>page.evaluate(key=>document.activeElement.dispatchEvent(
   new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true})),key)
 const text=selector=>page.locator(selector).textContent()
 const wait=(selector,value)=>page.waitForFunction(([s,v])=>{
@@ -65,6 +65,9 @@ const pages=await text('#pageCount')
 await key('ArrowLeft')
 assert.equal(await text('#page'),pages)
 assert.deepEqual([await free('F5'),await free('Home')],[true,false])
+await page.locator('footer a').focus()
+assert.equal(await free('Enter'),true)
+await page.evaluate(()=>document.activeElement.blur())
 await key('Home')
 await key('s')
 await page.locator('input').fill('solidstate')

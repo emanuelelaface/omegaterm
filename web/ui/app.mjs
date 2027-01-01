@@ -416,7 +416,7 @@ document.addEventListener('keydown',e=>{
   if (call) { e.preventDefault(); sessionKey(e); return }
   // The browser keeps its own shortcuts. During a call F5 goes to the BBS
   if (e.ctrlKey || e.metaKey || e.altKey || ['tab','f5','f12'].includes(k)) return
-  if (k==='enter' && e.target.matches('button:focus-visible:not(.board)')) return
+  if (k==='enter' && e.target.matches(':is(a,button):focus-visible:not(.board)')) return
   e.preventDefault()
   if (/^[1-5]$/.test(k)) choose(index-index%5+Number(k)-1)
   else if (k==='enter') choose(index)
