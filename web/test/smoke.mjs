@@ -24,10 +24,14 @@ await once(server,'listening')
 
 const browser=await chromium.launch(process.env.CHROME ? {executablePath:process.env.CHROME} : {channel:'chrome'})
 const timeout=setTimeout(()=>{ console.error('Smoke test timed out'); process.exit(1) },60000)
-const page=await browser.newPage({viewport:{width:1000,height:760}})
 const failures=[]
-page.on('pageerror',e=>failures.push(e.message))
-page.on('console',m=>{ if (m.type()==='error') failures.push(m.text()) })
+async function open(options) {
+  const page=await browser.newPage(options)
+  page.on('pageerror',e=>failures.push(e.message))
+  page.on('console',m=>{ if (m.type()==='error') failures.push(m.text()) })
+  return page
+}
+const page=await open({viewport:{width:1000,height:760}})
 const key=k=>page.keyboard.press(k)
 // Whether the page leaves a key to the browser
 const free=key=>page.evaluate(key=>document.body.dispatchEvent(
@@ -40,9 +44,9 @@ const wait=(selector,value)=>page.waitForFunction(([s,v])=>{
 const ready=()=>page.waitForFunction(()=>document.querySelectorAll('.board').length===5)
 
 // One call. The gateway receives the address of the BBS in the token
-async function answer(press) {
+async function answer(dial) {
   const incoming=once(gateway,'connection')
-  await key(press)
+  await (typeof dial==='string' ? key(dial) : dial())
   const [socket,request]=await incoming
   const rx=[]
   socket.on('message',data=>rx.push(...data))
@@ -162,9 +166,51 @@ await key('Escape')
 bbs=await answer('r')
 bbs.socket.close(1011)
 await wait('#notice','No answer')
+assert.equal(await page.locator('#keyboard').isVisible(),false)
+
+// A phone, as far as Chrome can simulate one
+const phone=await open({viewport:{width:390,height:664},hasTouch:true,isMobile:true})
+const visible=selector=>phone.locator(selector).isVisible()
+async function tap(...names) {
+  for (const name of names) await phone.locator(`#keys [data-key="${name}"]`).tap()
+}
+const spot=async(x,y)=>{
+  const box=await phone.locator('#screen').boundingBox()
+  await phone.touchscreen.tap(box.x+(x+.5)*box.width/40,box.y+(y+.5)*box.height/25)
+}
+await phone.goto('http://127.0.0.1:'+server.address().port+'/')
+bbs=await answer(()=>phone.locator('.board').first().tap())
+await phone.waitForFunction(()=>document.getElementById('state').textContent==='Connected')
+await tap('Backspace','a','Shift','a','a','ArrowDown','←','Space','Enter')
+await bbs.expect(20,65,193,65,17,95,32,13)
+await tap('Page','@','£','Stop','Page')
+await phone.locator('#keys [data-key=Shift]').dblclick()
+await tap('b','c','Shift','d')
+await bbs.expect(64,92,3,194,195,68)
+// Keys a thumb can hit, and nothing outside the page
+const box=await phone.locator('#keys [data-key=q]').boundingBox()
+assert.ok(box.width>32 && box.height>38,JSON.stringify(box))
+assert.deepEqual(await phone.evaluate(()=>[document.documentElement.scrollWidth,document.documentElement.scrollHeight]),[390,664])
+bbs.send(147,14,13,18,181,82,182,146,[...Buffer.from('ADIO SEARCH   ')],18,181,69,182,146,[...Buffer.from('XIT')],13,[...Buffer.from('[')],210,197,212,213,210,206,[...Buffer.from(']PLAY')])
+await phone.waitForTimeout(300)
+await spot(8,1)
+await spot(21,1)
+await spot(3,2)
+await spot(30,9)
+await bbs.expect(82,69,13)
+assert.equal(await visible('#keys'),true)
+await phone.setViewportSize({width:750,height:342})
+await phone.waitForFunction(()=>document.getElementById('keys').hidden)
+await phone.locator('#keyboard').tap()
+await tap('z')
+await bbs.expect(90)
+await phone.locator('#keyboard').tap()
+assert.equal(await visible('#keys'),false)
+await phone.locator('#hangup').tap()
+assert.equal(await visible('#home'),true)
 assert.deepEqual(failures,[])
 await browser.close()
 gateway.close()
 server.close()
 clearTimeout(timeout)
-console.log('PASS browser · directory, persistence, WebSocket, PETSCII, Turbo56K, reSIDfp, Mahoney 22/16 kHz, audio cancel, file download, hang up, redial, closed and unanswered calls')
+console.log('PASS browser · directory, persistence, WebSocket, PETSCII, Turbo56K, reSIDfp, Mahoney 22/16 kHz, audio cancel, file download, hang up, redial, closed and unanswered calls, keys and taps on a phone')

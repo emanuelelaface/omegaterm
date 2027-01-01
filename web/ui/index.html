@@ -44,13 +44,18 @@
       <div id="monitor">
         <canvas id="screen" width="320" height="200" aria-label="PETSCII screen"></canvas>
         <div id="progress" hidden></div>
+        <div id="aim" hidden></div>
       </div>
       <div id="sessionKeys">
         <span id="host"></span>
         <button id="program" hidden>Save PRG</button>
         <button id="charset" title="Toggle character set · Ctrl+Shift+L">Aa</button>
+        <button id="keyboard" class="icon" title="Keyboard" aria-label="Keyboard" hidden>
+          <svg viewBox="0 0 22 14"><path fill-rule="evenodd" d="M0 0h22v14H0zm2 2v10h18V2zM4 4h2v2H4zm4 0h2v2H8zm4 0h2v2h-2zm4 0h2v2h-2zM6 8h10v2H6z"/></svg>
+        </button>
         <button id="hangup"><kbd>Esc</kbd><span>Hang up</span></button>
       </div>
+      <div id="keys" role="group" aria-label="Keyboard" hidden></div>
     </section>
     <footer>
       <span id="state" role="status">Offline</span>

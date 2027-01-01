@@ -8,13 +8,13 @@ A browser cannot open TCP connections, so a small gateway on the web server call
 browser  --https, wss-->  Apache  --ws-->  websockify on 127.0.0.1:16400  --TCP-->  BBS
 ```
 
-The page needs a recent browser and a physical keyboard. It is tested with Chrome. On a phone it connects but cannot type.
+The page needs a recent browser. It is tested with Chrome. On [a phone or tablet](#on-a-phone-or-tablet) it has its own keyboard, tested with the devices that Chrome simulates.
 
 ## First call
 
 1. Select **40 COL** for classic BBS art, or **80 COL** for wide text. The width is fixed during a call.
 2. Click a BBS or press **1–5**.
-3. When RetroBBS asks for terminal detection, press **Backspace**.
+3. When RetroBBS asks for terminal detection, press **Backspace**, or **DEL** on a phone.
 4. Press **Esc** to hang up or **Ctrl+F1** or **F8** to leave even during an incoming file prompt. **R** redials from the directory.
 
 The connection is encrypted between the browser and the web server. From there to the BBS it is raw TCP. Use a dedicated BBS password. There is no ANSI emulation, Telnet option negotiation or IAC escaping. The 116 destinations include hosts reported offline and hosts that use other protocols. Inclusion does not establish that a board is reachable or compatible. The page shows [the C64 directory](../directory/README.md), with thanks to Microtown BBS and SolidState.
@@ -53,6 +53,21 @@ A compatible PET64 server can send both 280×184 fields using the [OmegaTerm pic
 | Space during audio, F7 during file transfer | Stop audio, cancel transfer at the next block |
 
 The last dialed address, column width, audio and scanlines are stored in the browser. No terminal transcript is stored. A call starts only when you dial.
+
+## On a phone or tablet
+
+A C64 keyboard opens below the screen during a call. The keyboard button at the top closes it and opens it again. With the phone on its side it starts closed, and opens next to the screen.
+
+| Touch | Action |
+|---|---|
+| **SHIFT** | Shift the next key. Twice in a row locks it |
+| **?!#** | Symbols, **F2**, **F4**, **F6**, **STOP** and **HOME** |
+| Cursor keys, **DEL** | Hold to repeat |
+| A menu entry on the screen | Press its letter |
+| **[RETURN]**, **[SPACE]** or **←** on the screen | Press that key |
+| A picture that fills the screen | Press **SPACE** |
+
+A finger covers several rows of text. The name of the entry shows above the finger. Slide to another entry to correct it, or off the screen to cancel, and lift the finger to choose.
 
 ## Compatibility
 
@@ -114,7 +129,7 @@ npm test
 npm run smoke
 ```
 
-The Node tests cover the protocol, display, keyboard, directory, file blocks, audio and WebSocket. The smoke test opens the page in Chrome with a temporary profile and stands in for the web server, the gateway and the BBS. It checks persistence, PETSCII, reSIDfp audio samples, Mahoney playback, Space cancellation, a declined and a completed file transfer, hang-up, redial and an unanswered call. Set `CHROME` to the path of another Chromium browser to use that one. `make test` in the repository root checks which addresses the gateway accepts.
+The Node tests cover the protocol, display, keyboard, taps, directory, file blocks, audio and WebSocket. The smoke test opens the page in Chrome with a temporary profile and stands in for the web server, the gateway and the BBS. It checks persistence, PETSCII, reSIDfp audio samples, Mahoney playback, Space cancellation, a declined and a completed file transfer, hang-up, redial, an unanswered call, and the keyboard and taps on a simulated phone. Set `CHROME` to the path of another Chromium browser to use that one. `make test` in the repository root checks which addresses the gateway accepts.
 
 ## License
 

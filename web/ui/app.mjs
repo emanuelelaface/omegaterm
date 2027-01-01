@@ -3,19 +3,23 @@ import {landscape,logo} from './art.mjs'
 import {Terminal} from './protocol.mjs'
 import {colors} from './screen.mjs'
 import {Player} from './audio.mjs'
+import {hint,keyboard} from './touch.mjs'
 import * as net from './network.mjs'
 
 const $=id=>document.getElementById(id)
 const audio=new Player()
 const modal=document.querySelector('dialog')
-const settings={cols:40,sound:true,crt:false,last:''}
+// portrait, landscape: whether the keyboard on the screen is open
+const settings={cols:40,sound:true,crt:false,last:'',portrait:true,landscape:false}
 try { Object.assign(settings,JSON.parse(localStorage.getItem('omega.v1'))) } catch {}
 function persist() {
   try { localStorage.setItem('omega.v1',JSON.stringify(settings)) }
   catch { notice('Preferences are only available for this session') }
 }
 const boards=directory(await net.catalog())
-let index=0, attempt=0, call=null, noticeTimer
+let index=0, attempt=0, call=null, noticeTimer, aimTimer
+const touch=matchMedia('(pointer:coarse)'), upright=matchMedia('(orientation:portrait)')
+const side=()=>upright.matches ? 'portrait' : 'landscape'
 const label=n=>String(n).padStart(2,'0')
 function node(tag,text,cls) {
   const el=document.createElement(tag)
@@ -42,6 +46,11 @@ function prefs() {
   document.body.classList.toggle('crt',settings.crt)
   $('redial').disabled=!settings.last
   $('redial').title=settings.last ? 'Redial '+settings.last : 'No previous call'
+  const typing=touch.matches && settings[side()]
+  document.body.classList.toggle('typing',typing)
+  $('keys').hidden=!typing
+  $('keyboard').hidden=!touch.matches
+  $('keyboard').setAttribute('aria-pressed',String(typing))
 }
 function change(name,value) {
   if (name==='cols' && call) return
@@ -53,6 +62,9 @@ function change(name,value) {
 $('sound').onclick=()=>change('sound',!settings.sound)
 $('crt').onclick=()=>change('crt',!settings.crt)
 $('full').onclick=fullscreen
+$('full').hidden=!document.fullscreenEnabled
+$('keyboard').onclick=()=>change(side(),!settings[side()])
+touch.onchange=upright.onchange=prefs
 $('col40').onclick=()=>change('cols',40)
 $('col80').onclick=()=>change('cols',80)
 $('prev').onclick=()=>select(index-5)
@@ -171,7 +183,12 @@ function search() {
 }
 $('help').onclick=()=>{
   popup('Keyboard')
-  for (const [left,right] of [
+  for (const [left,right] of touch.matches ? [
+    ['DEL','RetroBBS terminal detection'],['SHIFT','Next key. Twice to lock it'],
+    ['?!#','Symbols and more keys'],['▲ ▼ and DEL','Hold to repeat'],
+    ['Tap a menu entry','Press its letter'],['Tap a [KEY] or ←','Press that key'],
+    ['Tap a full picture','Press SPACE'],['SPACE','Stop the audio'],['F7','Cancel a file']
+  ] : [
     ['↑ ↓  /  ← →','Select a BBS / turn page'],['1–5  /  Enter','Dial numbered or selected BBS'],
     ['Space  /  Home','Next group / first page'],
     ['S  /  R  /  C','Search / redial / toggle columns'],['Esc · Ctrl+F1 · F8','Hang up and return'],
@@ -359,6 +376,29 @@ function sessionKey(e) {
   const b=keyCode(e)
   if (b!==null && t.state==='text') t.io.send(Uint8Array.of(b))
 }
+keyboard($('keys'),e=>{ if (call && !modal.open) sessionKey(e) })
+// The finger hides what it points at, so the key shows above it. It counts on release
+function point(e) {
+  if (e.pointerType==='mouse' || !e.isPrimary || (e.type==='pointermove' && !e.buttons)) return
+  const x=e.offsetX/canvas.clientWidth, y=e.offsetY/canvas.clientHeight, t=call?.open && !call.closed && call.term
+  let found=t && !modal.open && e.type!=='pointercancel' && x>=0 && x<1 && y>=0 && y<1 &&
+    hint(t.screen,x*t.screen.cols,y*25)
+  if (t?.stream && found?.key!==' ') found=null
+  clearTimeout(aimTimer)
+  const aim=$('aim')
+  aim.hidden=!found
+  if (!found) return
+  aim.textContent=found.label
+  const room=aim.parentElement.clientWidth-aim.offsetWidth
+  aim.style.left=Math.max(0,Math.min(room,canvas.offsetLeft+e.offsetX-aim.offsetWidth/2))+'px'
+  aim.style.top=canvas.offsetTop+e.offsetY+'px'
+  if (e.type==='pointerup') {
+    aimTimer=setTimeout(()=>{ aim.hidden=true },250)
+    sessionKey({key:found.key})
+  }
+}
+canvas.onpointerdown=canvas.onpointermove=canvas.onpointerup=canvas.onpointercancel=point
+canvas.ontouchend=e=>{ if (e.cancelable) e.preventDefault() }
 document.addEventListener('keydown',e=>{
   if (e.key==='F11') { e.preventDefault(); fullscreen(); return }
   if (call && (e.key==='F8'||(e.key==='F1' && e.ctrlKey))) {
