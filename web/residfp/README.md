@@ -1,4 +1,4 @@
-# OmegaTerm Desktop and reSIDfp
+# The web terminal and reSIDfp
 
 OmegaTerm uses the reSIDfp 1.3.1 core from libsidplayfp for PAL 8580 register streams. Credits include Dag Lem, Antti Lankila and Leandro Nini. The upstream archive retains the individual copyright notices. See COPYING for the GNU GPL version 2. This component is GPL-2.0-or-later. LLVM and WASI runtime notices are included alongside it.
 
@@ -6,9 +6,9 @@ OmegaTerm uses the reSIDfp 1.3.1 core from libsidplayfp for PAL 8580 register st
 
 ## Rebuilding the WebAssembly module
 
-The ready-to-use module is in ui/residfp-wasm.mjs. Running the app or packaging it requires no local SID libraries or compiler.
+The ready-to-use module is in ui/residfp-wasm.mjs. Serving the page requires no local SID libraries or compiler.
 
-From desktop/ on Debian 13, with Python 3.12+ and the clang-19, lld-19, wasi-libc, libc++-19-dev-wasm32, libc++abi-19-dev-wasm32 and libclang-rt-19-dev-wasm32 packages installed, run
+From web/ on Debian 13, with Python 3.12+ and the clang-19, lld-19, wasi-libc, libc++-19-dev-wasm32, libc++abi-19-dev-wasm32 and libclang-rt-19-dev-wasm32 packages installed, run
 
 ```sh
 python3 residfp/build.py
@@ -19,4 +19,4 @@ CXX and WASI_SYSROOT default to clang++-19 and /usr. The build verifies the arch
 
 The terminal passes register changes at 50 Hz. The core runs at 985248 Hz with sinc resampling to 44100 Hz. Initializing register 24 to 15 matches the C64 player when the BBS omits initialization writes. Later volume changes, including zero, take precedence. Intra-frame write spacing is approximate.
 
-The packaged app contains the renderer, main process and preload sources under Resources/app (resources/app on Windows). To reconstruct the desktop source tree, copy the app directory as desktop/, restore the files from residfp/desktop-build/ to desktop/ except desktop.py which belongs in ../tools/, and copy LICENSE and boards.csv to ../LICENSE and ../directory/boards.csv. Follow the main desktop README to package the app.
+A web server sends the compiled module to every visitor. Its first lines give the license and the address of this folder, which holds the corresponding source. If you host a modified module, change that address to your own source.

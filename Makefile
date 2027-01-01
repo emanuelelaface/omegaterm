@@ -4,7 +4,7 @@ PRG := build/omegaterm.prg
 SYMBOLS := .obj/omegaterm.sym
 SERIAL_PRGS := build/omegaterm-232.prg build/omegaterm-sl.prg build/omegaterm-up.prg
 SERIAL_SYMBOLS := $(patsubst build/%.prg,.obj/%.sym,$(SERIAL_PRGS))
-.PHONY: all ultimate-native turbo232 swiftlink userport serial disk desktop release test clean
+.PHONY: all ultimate-native turbo232 swiftlink userport serial disk web test clean
 all: disk
 ultimate-native: $(PRG)
 
@@ -31,11 +31,9 @@ serial: $(SERIAL_PRGS)
 disk: $(PRG) $(SERIAL_PRGS) directory/boards.csv tools/catalog.py tools/disk.py
 	$(PYTHON) tools/disk.py
 
-desktop:
-	cd desktop && npm ci --ignore-scripts --no-audit --no-fund && npm test
-	$(PYTHON) tools/desktop.py
-
-release: disk desktop
+# The web terminal has nothing to build. This runs its tests.
+web:
+	cd web && npm ci --ignore-scripts --no-audit --no-fund && npm test && npm run smoke
 
 # A fresh checkout contains the PRG but omits the assembler's symbol file.
 $(SYMBOLS): $(PRG)

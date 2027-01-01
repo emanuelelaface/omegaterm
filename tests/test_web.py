@@ -51,7 +51,7 @@ class Gateway(unittest.TestCase):
                 self.assertIsNone(boards.lookup(HOME), address)
 
     def test_own_bbs_is_called_at_its_local_address(self):
-        boards = plugin(ROOT / 'web/boards.csv', HOME + '=192.168.212.200:6400')
+        boards = plugin(FULL, HOME + '=192.168.212.200:6400')
         with mock.patch('socket.gethostbyname', side_effect=AssertionError('no lookup needed')):
             self.assertEqual(boards.lookup(HOME), ['192.168.212.200', '6400'])
         self.assertIsNone(boards.lookup('192.168.212.200:6400'))

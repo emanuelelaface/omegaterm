@@ -1,0 +1,170 @@
+// The page in a real browser, with real keys and a real WebSocket. This file
+// stands in for the web server, the gateway and the BBS. It opens the installed
+// Chrome. Set CHROME to the path of another Chromium browser to use that one.
+import http from 'node:http'
+import {once} from 'node:events'
+import {readFile} from 'node:fs/promises'
+import assert from 'node:assert/strict'
+import {chromium} from 'playwright-core'
+import {WebSocketServer} from 'ws'
+import {crc16} from '../ui/protocol.mjs'
+
+const types={html:'text/html',css:'text/css',mjs:'text/javascript',png:'image/png',csv:'text/csv'}
+const list=new URL('../../directory/boards.csv',import.meta.url)
+const server=http.createServer(async(req,res)=>{
+  const name=req.url.slice(1) || 'index.html'
+  try {
+    const body=await readFile(name==='boards.csv' ? list : new URL('../ui/'+name,import.meta.url))
+    res.writeHead(200,{'Content-Type':types[name.split('.').at(-1)]}).end(body)
+  } catch { res.writeHead(404).end() }
+})
+const gateway=new WebSocketServer({server,path:'/ws'})
+server.listen(0,'127.0.0.1')
+await once(server,'listening')
+
+const browser=await chromium.launch(process.env.CHROME ? {executablePath:process.env.CHROME} : {channel:'chrome'})
+const timeout=setTimeout(()=>{ console.error('Smoke test timed out'); process.exit(1) },60000)
+const page=await browser.newPage({viewport:{width:1000,height:760}})
+const failures=[]
+page.on('pageerror',e=>failures.push(e.message))
+page.on('console',m=>{ if (m.type()==='error') failures.push(m.text()) })
+const key=k=>page.keyboard.press(k)
+// Whether the page leaves a key to the browser
+const free=key=>page.evaluate(key=>document.body.dispatchEvent(
+  new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true})),key)
+const text=selector=>page.locator(selector).textContent()
+const wait=(selector,value)=>page.waitForFunction(([s,v])=>{
+  const el=document.querySelector(s)
+  return !el.hidden && el.textContent.includes(v)
+},[selector,value])
+const ready=()=>page.waitForFunction(()=>document.querySelectorAll('.board').length===5)
+
+// One call. The gateway receives the address of the BBS in the token
+async function answer(press) {
+  const incoming=once(gateway,'connection')
+  await key(press)
+  const [socket,request]=await incoming
+  const rx=[]
+  socket.on('message',data=>rx.push(...data))
+  return {socket, token:new URL(request.url,'http://localhost').searchParams.get('token'),
+    send:(...bytes)=>socket.send(Uint8Array.from(bytes.flat())),
+    async expect(...bytes) {
+      bytes=bytes.flat()
+      for (let i=0;i<300 && rx.length<bytes.length;i++) await new Promise(done=>setTimeout(done,10))
+      assert.deepEqual(rx.splice(0,bytes.length),bytes)
+    }}
+}
+
+await page.goto('http://127.0.0.1:'+server.address().port+'/')
+await ready()
+const pages=await text('#pageCount')
+await key('ArrowLeft')
+assert.equal(await text('#page'),pages)
+assert.deepEqual([await free('F5'),await free('Home')],[true,false])
+await key('Home')
+await key('s')
+await page.locator('input').fill('solidstate')
+await page.locator('.option').first().click()
+assert.equal(await text('.selected b'),'SolidState')
+const address=await text('.selected small')
+await key('c')
+await page.reload()
+await ready()
+assert.equal(await page.locator('#col80').getAttribute('aria-pressed'),'true')
+await key('s')
+await page.locator('input').fill('solidstate')
+await page.locator('.option').first().click()
+
+let bbs=await answer('Enter')
+assert.equal(bbs.token,address)
+await wait('#state','Connected')
+await key('Backspace')
+await bbs.expect(20)
+assert.equal(await free('F5'),false)
+await bbs.expect(135)
+bbs.send(255,162,254,255,164,1,254,147,142,5,255,176,79,5,88,255,180,254)
+await bbs.expect([...Buffer.from('RTOMEGATERM 1.0 UCI'.padEnd(22))],0,8,2,80,25,0,6)
+await page.waitForFunction(()=>{
+  const screen=document.getElementById('screen')
+  return screen.width===640 && screen.getContext('2d').getImageData(632,40,8,8).data.some((v,i)=>i%4===0 && v===255)
+})
+// Check the real Web Audio samples of a SID stream without a volume write
+await page.evaluate(()=>{
+  globalThis.peak=0
+  const copy=AudioBuffer.prototype.copyToChannel
+  AudioBuffer.prototype.copyToChannel=function(samples,...rest) {
+    for (const v of samples) peak=Math.max(peak,Math.abs(v))
+    return copy.call(this,samples,...rest)
+  }
+})
+bbs.send(255,132,7,0,0,0,82,32,33,240,255,Array(49).fill([4,0,0,0,0,255]).flat())
+await bbs.expect(1)
+await wait('#progress','reSIDfp')
+await page.waitForFunction(()=>peak>0.01)
+await key(' ')
+bbs.send(0,255,163,132,254)
+await bbs.expect(0)
+// SID04 selects 22 kHz, SID03 16 kHz. The records are digital silence
+bbs.send(255,163,135,254,255,163,136,254,255,136,2)
+await bbs.expect(1,1,45)
+const record=Array(768).fill(0x37), last=[...record.slice(0,767),255]
+bbs.send(record.slice(0,45))
+bbs.send(record.slice(45))
+await bbs.expect(1)
+await wait('#progress','Mahoney 22 kHz')
+await key(' ')
+await bbs.expect(255)
+bbs.send(record,last,254,255,163,130,254)
+await bbs.expect(0,2)
+bbs.send(255,135,1)
+await bbs.expect(62)
+bbs.send(record,record,last)
+await bbs.expect(1,1,0)
+bbs.send(254)
+await page.waitForFunction(()=>document.getElementById('progress').hidden)
+// Decline a file, then accept one and compare the download
+bbs.send(255,134,240,65,66,67,0)
+await page.locator('#actions button',{hasText:'Decline'}).click()
+await bbs.expect(66)
+bbs.send(0,0,0,0,0,0)
+bbs.send(255,134,240,65,66,67,0)
+const download=page.waitForEvent('download')
+await page.locator('#actions .primary').click()
+await bbs.expect(129)
+const block=Uint8Array.from({length:256},(_,i)=>i), crc=crc16(block)
+bbs.send(1,0,crc>>8,crc&255,[...block])
+await bbs.expect(129)
+bbs.send(0,0,0,0)
+const file=await download
+assert.match(file.suggestedFilename(),/^ABC\./i)
+assert.deepEqual(new Uint8Array(await readFile(await file.path())),block)
+await wait('#notice','Saved')
+
+const closed=once(bbs.socket,'close')
+await key('Escape')
+await closed
+assert.equal(await page.locator('#home').isVisible(),true)
+bbs=await answer('r')
+assert.equal(bbs.token,address)
+await wait('#state','Connected')
+bbs.send(255,131,254,253,17)
+await wait('#progress','PCM')
+await key(' ')
+await bbs.expect(255)
+await key('Control+F1')
+assert.equal(await page.locator('#home').isVisible(),true)
+bbs=await answer('r')
+bbs.send(72,73)
+await wait('#stats','2 B')
+bbs.socket.close(1000)
+await wait('#progress','Connection closed by host')
+await key('Escape')
+bbs=await answer('r')
+bbs.socket.close(1011)
+await wait('#notice','No answer')
+assert.deepEqual(failures,[])
+await browser.close()
+gateway.close()
+server.close()
+clearTimeout(timeout)
+console.log('PASS browser · directory, persistence, WebSocket, PETSCII, Turbo56K, reSIDfp, Mahoney 22/16 kHz, audio cancel, file download, hang up, redial, closed and unanswered calls')

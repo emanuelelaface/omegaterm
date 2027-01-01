@@ -1,18 +1,16 @@
 export const groups=[
-  ['RetroBBS','RetroBBS',2],['C64','C64 / 128',15],['Other','More PETSCII',2],
-  ['Amiga','Amiga',3],['Issues','Connection issues',3],['Personal','Personal',7]
+  ['RetroBBS','RetroBBS'],['C64','C64 / 128'],['Other','More PETSCII'],
+  ['Amiga','Amiga'],['Issues','Connection issues'],['Personal','Personal']
 ]
 
-export function directory(csv, edits={}) {
+// Pages of five slots. Like on the C64, each group starts on a new page
+export function directory(csv) {
   const rows=csv.trim().split(/\r?\n/).slice(1).map(row=>row.split(','))
   const slots=[]
-  for (const [key,label,pages] of groups) {
-    const boards=rows.filter(([group])=>group===key)
-    for (let i=0;i<pages*5;i++) {
-      const [,name='',address='']=boards[i] || []
-      const index=slots.length
-      slots.push({index,label,key,...(edits[index] || {name,address})})
-    }
+  for (const [key,label] of groups) {
+    const add=(name,address)=>slots.push({index:slots.length,label,key,name,address})
+    for (const [group,name,address] of rows) if (group===key && address) add(name,address)
+    while (slots.length%5) add('','')
   }
   return slots
 }

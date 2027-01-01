@@ -31,4 +31,4 @@ The C64 PRG starts with empty slots. On the [D64](../build/omegaterm.d64), `OMEG
 
 The file is exactly **10,240 bytes**, with no PRG load address or header. Each of the 160 records occupies 64 bytes. A record holds a 36-byte address field followed by a 28-byte display name. Both are uppercase ASCII terminated by zero and padded with zeros. An unused record contains 64 zeros. The editor changes the RAM copy. To make a permanent change, edit the CSV and run `make disk`. The builder writes the directory directly into the D64. The standalone PRG does not depend on the CSV.
 
-OmegaTerm Desktop continues to read the CSV and stores personal edits in its local profile.
+The [web terminal](../web/README.md) reads the same CSV, and its gateway only calls the boards listed there. It shows changes as soon as the page is loaded again.

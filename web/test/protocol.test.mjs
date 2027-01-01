@@ -1,8 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {address} from '../network.cjs'
-import {directory,keyCode} from '../ui/controls.mjs'
+import {directory,groups,keyCode} from '../ui/controls.mjs'
 import {Terminal,id,crc16} from '../ui/protocol.mjs'
 import {fonts} from '../ui/font.mjs'
 import {Synth} from '../ui/audio.mjs'
@@ -24,20 +23,19 @@ function session(cols=40, io={}) {
   return {tx,term,feed,s:term.screen}
 }
 
-test('directory snapshot, empty slots, persistent overrides and address grammar',()=>{
-  const csv=readFileSync(new URL('../../directory/boards.csv',import.meta.url),'utf8')
-  const rows=directory(csv)
-  assert.equal(rows.length,160)
-  assert.equal(rows.filter(b=>address(b.address)).length,116)
-  assert.equal(rows[125].key,'Personal')
-  assert.equal(directory(csv,{125:{name:'Example',address:'localhost'}})[125].name,'Example')
-  for (const bad of ['','tcp://host','foo:','foo:0','bad:65536','a:b:c','aaa b','[127.0.0.1]','a/b','a\0b'])
-    assert.equal(address(bad),null)
-  assert.equal(address('ATDT192.168.1.1').label,'192.168.1.1:6400')
-  assert.equal(address('atd bbs.example:444').host,'bbs.example')
-  assert.equal(address('ATD1.EXAMPLE.NET:23').host,'ATD1.EXAMPLE.NET')
-  assert.equal(address('atdrive.tld').host,'atdrive.tld')
-  assert.equal(address('[::1]:6502').host,'::1')
+test('directory snapshot, pages by group and empty slots',()=>{
+  const rows=directory(readFileSync(new URL('../../directory/boards.csv',import.meta.url),'utf8'))
+  assert.equal(rows.filter(b=>b.address).length,116)
+  assert.deepEqual(rows.map(b=>b.index),[...rows.keys()])
+  // No page is empty. A group never shares one with another
+  for (let i=0;i<rows.length;i+=5) {
+    assert.ok(rows[i].address)
+    assert.equal(new Set(rows.slice(i,i+5).map(b=>b.key)).size,1)
+  }
+  const small=directory('group,name,address\r\nPersonal,Mine,bbs.example:64\r\nC64,One,one.example:6400\r\nC64,Broken\r\n')
+  assert.deepEqual(small.map(b=>b.name),['One','','','','','Mine','','','',''])
+  assert.deepEqual([small[1].label,small[5].label],['C64 / 128','Personal'])
+  assert.equal(groups.length,6)
 })
 test('keyboard uses PETSCII, Backspace detection and shifted Return',()=>{
   for(const [key,expected] of [['a',65],['Z',218],['Backspace',20],['Enter',13],['F1',133],['ArrowUp',145],['Escape',null]])

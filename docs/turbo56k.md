@@ -65,20 +65,20 @@ The [serial programs](serial.md) return `01 0A` (SwiftLink) or `01 0B` (Turbo232
 
 ### OmegaTerm Mahoney extension
 
-A compatible server queries `FF A3 87 FE` at login. A reply of `01` means the terminal accepts command `87` with one parameter. The terminal ID alone does not establish support. Query `FF A3 88 FE` separately: only `01` permits high-rate mode. Desktop 1.0.3 and the SID04 native UCI client advertise `$88`. Older versions can still negotiate `$87`. Keep the `A4 06` audio descriptor for standard 4-bit PCM (`83`).
+A compatible server queries `FF A3 87 FE` at login. A reply of `01` means the terminal accepts command `87` with one parameter. The terminal ID alone does not establish support. Query `FF A3 88 FE` separately: only `01` permits high-rate mode. The web terminal and the SID04 native UCI client advertise `$88`. Older versions can still negotiate `$87`. Keep the `A4 06` audio descriptor for standard 4-bit PCM (`83`).
 
 | Direction | Bytes in hex | Meaning |
 |---|---|---|
 | Server to terminal | `FF 87 01` | Start legacy 16 kHz playback. Mode 00 selects ~11 kHz. |
 | Server to terminal | `FF 88 02` | Start high-rate playback only if A3 88 returned 01. |
-| Terminal to server | `2D` or `3E` on desktop | Low seven bits give the clock period. Bit 7 is clear for 8580 and set for 6581. Legacy PAL uses 62 cycles, legacy NTSC uses 64. High-rate PAL uses 45 (2D), NTSC 46 (2E). |
+| Terminal to server | `2D` or `3E` from the web terminal | Low seven bits give the clock period. Bit 7 is clear for 8580 and set for 6581. Legacy PAL uses 62 cycles, legacy NTSC uses 64. High-rate PAL uses 45 (2D), NTSC 46 (2E). |
 | Server to terminal | 768 bytes per record | Encoded SID register values. Only `FF` at offset 767 marks the final record. |
 | Terminal to server | `01` | One credit per complete non-final record while playing. |
 | Terminal to server | `FF` | On C64, X or Space requests cancellation. Finish any records already in transit and send the final record. |
 | Terminal to server | `00` | Final playback or cancellation complete. |
 | Server to terminal | `FE` | Leave command mode. This byte can follow the final record immediately. |
 
-Desktop requests the PAL 8580 profile. The high rate is round(985248 / 45) = 21,894 Hz. The legacy fast rate is round(985248 / 62) = 15,891 Hz. A mode byte of `00` selects 89 cycles on desktop (11,070 Hz). A partial final record uses the chip's silence code for padding up to offset 766. The desktop decoder repeats sample 766 at the marker. Server SID03 limits the number of unacknowledged regular records to five. SID04 retains five for legacy clients and permits eight for high-rate UCI. SID04 resamples to the exact clock rate reported by the client: 21,894 or 22,233 Hz for the high profile. The same calibrated 6581/8580 transfer curves and record framing are used.
+The web terminal requests the PAL 8580 profile. The high rate is round(985248 / 45) = 21,894 Hz. The legacy fast rate is round(985248 / 62) = 15,891 Hz. A mode byte of `00` selects 89 cycles on the web terminal (11,070 Hz). A partial final record uses the chip's silence code for padding up to offset 766. The web decoder repeats sample 766 at the marker. Server SID03 limits the number of unacknowledged regular records to five. SID04 retains five for legacy clients and permits eight for high-rate UCI. SID04 resamples to the exact clock rate reported by the client: 21,894 or 22,233 Hz for the high profile. The same calibrated 6581/8580 transfer curves and record framing are used.
 
 ### OmegaTerm MUCSUFLI extension
 
@@ -91,9 +91,9 @@ This experimental command is specific to compatible OmegaTerm clients and server
 | 184 × 170 bytes | Rows in order 91, 92, 90, 93 and so on outwards. Each row has 35 attribute bytes per field, 35 bitmap bytes per field and 15 sprite bytes per field |
 | `FE` | End of command mode |
 
-The first two views alternate fields on PAL hardware. Desktop blends the fields with an approximate PAL filter for view 0 and without it for view 1. Views 2 and 3 select field A and B respectively. Inside the declared payload, `FF` and `FE` are ordinary data bytes. After the payload the server waits for a key before sending further commands.
+The first two views alternate fields on PAL hardware. The web terminal blends the fields with an approximate PAL filter for view 0 and without it for view 1. Views 2 and 3 select field A and B respectively. Inside the declared payload, `FF` and `FE` are ordinary data bytes. After the payload the server waits for a key before sending further commands.
 
-The first of the five sprites, bytes 0 to 2 of each 15, covers picture columns 8 to 55. If it is empty in every row of both fields, the C64 viewer uses it to hide the three screen columns that the VIC-II cannot colour in this mode, and everything around the picture is black. With any dot in it the viewer keeps all five sprites in the picture and draws the light frame of the original slideshow. Desktop always shows black.
+The first of the five sprites, bytes 0 to 2 of each 15, covers picture columns 8 to 55. If it is empty in every row of both fields, the C64 viewer uses it to hide the three screen columns that the VIC-II cannot colour in this mode, and everything around the picture is black. With any dot in it the viewer keeps all five sprites in the picture and draws the light frame of the original slideshow. The web terminal always shows black.
 
 ### Drawing Primitives
 

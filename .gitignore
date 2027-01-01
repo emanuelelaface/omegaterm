@@ -4,5 +4,4 @@ __pycache__/
 .obj/
 build/*.sym
 build/*.lst
-build/OmegaTerm-*.zip
 .DS_Store

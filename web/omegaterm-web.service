@@ -7,7 +7,7 @@ Wants=network-online.target
 User=www-data
 Environment=PYTHONPATH=/var/www/omegaterm/web
 Environment=LOCAL_BOARDS=omegabbs.scumm.it:6400=192.168.212.200:6400
-ExecStart=/usr/bin/websockify --heartbeat=30 --token-plugin=boards.Boards --token-source=/var/www/omegaterm/web/boards.csv 127.0.0.1:16400
+ExecStart=/usr/bin/websockify --heartbeat=30 --token-plugin=boards.Boards --token-source=/var/www/omegaterm/directory/boards.csv 127.0.0.1:16400
 Restart=always
 RestartSec=2
 # Each call is a process. The rest are refused

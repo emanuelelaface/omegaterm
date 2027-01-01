@@ -3,20 +3,19 @@ import {landscape,logo} from './art.mjs'
 import {Terminal} from './protocol.mjs'
 import {colors} from './screen.mjs'
 import {Player} from './audio.mjs'
+import * as net from './network.mjs'
 
 const $=id=>document.getElementById(id)
-// Electron's preload opens the connections. In a browser web.mjs does, and
-// listOnly is set: the web server only calls the BBSes in its list
-const api=window.omega ?? await import('./web.mjs'), audio=new Player()
+const audio=new Player()
 const modal=document.querySelector('dialog')
-const settings={cols:40,sound:true,crt:false,edits:{},last:''}
+const settings={cols:40,sound:true,crt:false,last:''}
 try { Object.assign(settings,JSON.parse(localStorage.getItem('omega.v1'))) } catch {}
 function persist() {
   try { localStorage.setItem('omega.v1',JSON.stringify(settings)) }
   catch { notice('Preferences are only available for this session') }
 }
-const csv=await api.catalog()
-let boards=directory(csv,settings.edits), index=0, attempt=0, call=null, noticeTimer
+const boards=directory(await net.catalog())
+let index=0, attempt=0, call=null, noticeTimer
 const label=n=>String(n).padStart(2,'0')
 function node(tag,text,cls) {
   const el=document.createElement(tag)
@@ -53,7 +52,7 @@ function change(name,value) {
 }
 $('sound').onclick=()=>change('sound',!settings.sound)
 $('crt').onclick=()=>change('crt',!settings.crt)
-$('full').onclick=()=>api.fullscreen()
+$('full').onclick=fullscreen
 $('col40').onclick=()=>change('cols',40)
 $('col80').onclick=()=>change('cols',80)
 $('prev').onclick=()=>select(index-5)
@@ -62,41 +61,35 @@ function highlight(i) {
   index=i
   Array.from($('list').children).forEach((el,k)=>el.classList.toggle('selected',k===index%5))
 }
-function select(i) {
-  const step=i<index ? -1 : 1
-  index=(i+boards.length)%boards.length
-  if (api.listOnly) for (let n=boards.length; n && !boards[index].address; n--)
-    index=(index+step+boards.length)%boards.length
+// Every page has at least one BBS. Empty slots can only follow the last one
+function select(i,step=-1) {
+  do { index=(i+boards.length)%boards.length; i=index+step } while (!boards[index].address)
   const page=Math.floor(index/5)
   $('page').textContent=label(page+1)
   $('groupName').textContent=boards[index].label
   $('list').replaceChildren()
-  boards.slice(page*5,page*5+5).forEach((board,k)=>{
-    const button=node('button',undefined,'board'+(board.address?'':' empty'))
+  boards.slice(page*5,page*5+5).filter(board=>board.address).forEach((board,k)=>{
+    const button=node('button',undefined,'board')
     const text=node('span',undefined,'identity')
-    text.append(node('b',board.name||'Empty slot'),node('small',board.address||'Add a BBS'))
-    button.append(node('span',k+1,'number'),text,node('span',board.address?'CONNECT':'ADD','connect'))
+    text.append(node('b',board.name),node('small',board.address))
+    button.append(node('span',k+1,'number'),text,node('span','CONNECT','connect'))
     button.onclick=()=>choose(board.index)
     button.onpointermove=()=>highlight(board.index)
     button.onfocus=()=>highlight(board.index)
-    button.oncontextmenu=e=>{ e.preventDefault(); highlight(board.index); edit() }
     $('list').append(button)
   })
   highlight(index)
 }
 function choose(i) {
-  if (api.listOnly && !boards[i].address) return
+  if (!boards[i].address) return
   highlight(i)
-  if (boards[i].address) dial(boards[i].address)
-  else edit()
+  dial(boards[i].address)
 }
-function group(key) { select(boards.findIndex(b=>b.key===key)) }
 function popup(heading) {
   notice('')
   $('heading').textContent=heading
   $('fields').replaceChildren()
   $('actions').replaceChildren()
-  $('validation').hidden=true
   $('form').onsubmit=e=>e.preventDefault()
   modal.oncancel=null
   modal.showModal()
@@ -120,50 +113,6 @@ function action(text,fn,primary=false) {
   else button.onclick=fn
   $('actions').append(button)
 }
-async function validated(input) {
-  const result=await api.normalize(input.value)
-  if (!input.isConnected || !modal.open) return
-  if (!result) {
-    $('validation').hidden=false
-    $('validation').textContent='Enter a host or IP and a port from 1 to 65535.'
-    input.focus()
-  }
-  return result
-}
-function direct() {
-  if (api.listOnly) return
-  popup('Direct dial')
-  const host=field('Host or IP address',settings.last,300,'bbs.example:6400')
-  $('fields').append(node('p','Raw TCP · Default port 6400 · No encryption'))
-  action('Connect',async()=>{
-    const a=await validated(host)
-    if (a) { modal.close(); dial(a) }
-  },true)
-  host.select()
-  host.focus()
-}
-function edit() {
-  if (api.listOnly) return
-  const board=boards[index]
-  popup('Edit slot · '+label(Math.floor(index/5)+1)+' / '+(index%5+1))
-  const name=field('BBS name',board.name,40)
-  const host=field('Host or IP address',board.address,300,'bbs.example:6400')
-  function update(value) {
-    if (value) settings.edits[index]=value
-    else delete settings.edits[index]
-    boards=directory(csv,settings.edits)
-    persist()
-    modal.close()
-    select(index)
-  }
-  if (settings.edits[index]) action('Restore',()=>update(null))
-  if (board.address) action('Clear',()=>update({name:'',address:''}))
-  action('Save',async()=>{
-    const a=await validated(host)
-    if (a) update({name:name.value.trim()||a,address:a})
-  },true)
-  name.focus()
-}
 function option(title,sub,fn) {
   const b=node('button',undefined,'option')
   b.type='button'
@@ -173,9 +122,11 @@ function option(title,sub,fn) {
 }
 $('group').onclick=()=>{
   popup('Directory groups')
-  for (const [key,title,pages] of groups) {
-    const first=boards.findIndex(b=>b.key===key)/5+1
-    const opt=option(title,'Pages '+label(first)+'–'+label(first+pages-1),()=>group(key))
+  for (const [key,title] of groups) {
+    const slots=boards.filter(b=>b.key===key)
+    if (!slots.length) continue
+    const first=slots[0].index
+    const opt=option(title,'Pages '+label(first/5+1)+'–'+label((first+slots.length)/5),()=>select(first))
     if (key===boards[index].key) opt.classList.add('focus')
     $('fields').append(opt)
   }
@@ -222,9 +173,8 @@ $('help').onclick=()=>{
   popup('Keyboard')
   for (const [left,right] of [
     ['↑ ↓  /  ← →','Select a BBS / turn page'],['1–5  /  Enter','Dial numbered or selected BBS'],
-    ['Space  /  Home  /  P','Next group / first / personal'],
-    api.listOnly ? ['S','Search'] : ['F1  /  F3  /  S','Direct dial / edit / search'],
-    ['R  /  C','Redial / toggle columns'],['Esc · Ctrl+F1 · F8','Hang up and return'],
+    ['Space  /  Home','Next group / first page'],
+    ['S  /  R  /  C','Search / redial / toggle columns'],['Esc · Ctrl+F1 · F8','Hang up and return'],
     ['Backspace','RetroBBS terminal detection'],['Shift+Enter · Shift+Home','Line feed / clear'],
     ['Ctrl+Shift+L','Switch PETSCII character set'],['Ctrl or Alt + 1–8','Text colors'],
     ['Ctrl+9 / Ctrl+0','Reverse video on / off'],['Space / F7','Stop audio / cancel file'],
@@ -235,8 +185,6 @@ $('help').onclick=()=>{
     $('fields').append(row)
   }
 }
-$('dial').onclick=direct
-$('edit').onclick=edit
 $('search').onclick=search
 $('redial').onclick=()=>{ if (settings.last) dial(settings.last) }
 
@@ -278,12 +226,12 @@ function dial(addr) {
   const send=bytes=>{
     if (c!==call || !c.open || c.closed) return
     c.tx+=bytes.length
-    api.send(c.id,bytes)
+    net.send(bytes)
   }
   c.term=new Terminal(settings.cols,{send,audio,notice,
     offer:name=>{
       popup('Incoming file')
-      $('fields').append(node('p','Receive '+name+' from '+addr+'? Choose a save location after the transfer.'))
+      $('fields').append(node('p','Receive '+name+' from '+addr+'? Your browser saves it after the transfer.'))
       const decide=ok=>{
         modal.close()
         if (call===c) { c.term.accept(ok); pump(c) }
@@ -292,7 +240,7 @@ function dial(addr) {
       action('Decline',()=>decide(false))
       action('Receive',()=>decide(true),true)
     },
-    save:(name,data)=>save(c,name,data)
+    save
   })
   $('home').hidden=true
   $('session').hidden=false
@@ -309,13 +257,22 @@ function dial(addr) {
       render(c)
     }
   },480)
-  api.dial(c.id,addr)
+  net.dial(c.id,addr)
 }
-async function save(c,name,data) {
-  const msg=await api.save(name,data)
-  if (c===call) notice(msg)
+function save(name,data) {
+  const link=node('a')
+  link.href=URL.createObjectURL(new Blob([data]))
+  link.download=name
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+  notice('Saved in the browser downloads')
 }
-$('program').onclick=()=>{ if (call?.term.program) save(call,'OmegaTerm.prg',call.term.program) }
+function fullscreen() {
+  const root=document.documentElement
+  const change=document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen?.()
+  change?.catch(()=>{})
+}
+$('program').onclick=()=>{ if (call?.term.program) save('OmegaTerm.prg',call.term.program) }
 $('charset').onclick=()=>{
   if (!call) return
   call.term.screen.mixed=!call.term.screen.mixed
@@ -323,7 +280,7 @@ $('charset').onclick=()=>{
 }
 function hangup(message='') {
   if (!call) return
-  api.hangup(call.id)
+  net.hangup()
   clearTimeout(call.wake)
   clearInterval(call.timer)
   cancelAnimationFrame(call.raf)
@@ -345,18 +302,14 @@ function pump(c) {
   // Playback completion must wake the parser even without new TCP data.
   c.term.pollAudio()
   const deadline=performance.now()+7
-  let consumed=0
   while (c.queue.length) {
     const data=c.queue[0]
-    const end=c.term.consume(data,c.offset,deadline)
-    consumed+=end-c.offset
-    c.offset=end
+    c.offset=c.term.consume(data,c.offset,deadline)
     if (c.offset!==data.length) break
     c.queue.shift()
     c.offset=0
     if (performance.now()>=deadline || c.term.state==='offer') break
   }
-  if (consumed) api.consumed(c.id,consumed)
   if (c.term.state==='offer') {
     if (c.end) hangup(c.end)
     return
@@ -376,7 +329,7 @@ function pump(c) {
   }
   render(c)
 }
-api.listen((id,type,data)=>{
+net.listen((id,type,data)=>{
   const c=call
   if (!c || c.id!==id) return
   if (type==='open') {
@@ -407,7 +360,7 @@ function sessionKey(e) {
   if (b!==null && t.state==='text') t.io.send(Uint8Array.of(b))
 }
 document.addEventListener('keydown',e=>{
-  if (e.key==='F11') { e.preventDefault(); api.fullscreen(); return }
+  if (e.key==='F11') { e.preventDefault(); fullscreen(); return }
   if (call && (e.key==='F8'||(e.key==='F1' && e.ctrlKey))) {
     e.preventDefault()
     hangup()
@@ -421,26 +374,25 @@ document.addEventListener('keydown',e=>{
     return
   }
   if (call) { e.preventDefault(); sessionKey(e); return }
-  if (e.ctrlKey || e.metaKey || e.altKey || k==='tab') return
+  // The browser keeps its own shortcuts. During a call F5 goes to the BBS
+  if (e.ctrlKey || e.metaKey || e.altKey || ['tab','f5','f12'].includes(k)) return
   if (k==='enter' && e.target.matches('button:focus-visible:not(.board)')) return
   e.preventDefault()
   if (/^[1-5]$/.test(k)) choose(index-index%5+Number(k)-1)
   else if (k==='enter') choose(index)
-  else if (k==='arrowdown') select(index+1)
+  else if (k==='arrowdown') select(index+1,1)
   else if (k==='arrowup') select(index-1)
   else if (['arrowright','pagedown','+','='].includes(k)) select(index+5)
   else if (['arrowleft','pageup','-'].includes(k)) select(index-5)
   else if (k==='home') select(0)
-  else if (k===' ') group(groups[(groups.findIndex(g=>g[0]===boards[index].key)+1)%groups.length][0])
-  else if (k==='p') group('Personal')
+  else if (k===' ') select(Math.max(0,boards.findIndex(b=>b.index>index && b.key!==boards[index].key)))
   else if (k==='c') change('cols',settings.cols===40?80:40)
   else if (k==='s' || k==='/') search()
   else if (k==='r') $('redial').click()
   else if (k==='?') $('help').click()
-  else if (k==='f1') direct()
-  else if (k==='f3') edit()
 })
 logo($('logo'))
 new ResizeObserver(()=>{ if ($('sky').clientHeight) landscape($('sky')) }).observe($('sky'))
+$('pageCount').textContent=label(boards.length/5)
 prefs()
 select(0)

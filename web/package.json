@@ -1,0 +1,16 @@
+{
+  "name": "omegaterm",
+  "version": "1.0.4",
+  "description": "A PETSCII and Turbo56K terminal for the browser",
+  "author": "emanuelelaface",
+  "license": "GPL-2.0-or-later",
+  "private": true,
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "smoke": "node test/smoke.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1",
+    "ws": "8.23.4"
+  }
+}
