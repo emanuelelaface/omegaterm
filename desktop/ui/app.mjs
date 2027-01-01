@@ -5,7 +5,9 @@ import {colors} from './screen.mjs'
 import {Player} from './audio.mjs'
 
 const $=id=>document.getElementById(id)
-const api=window.omega, audio=new Player()
+// Electron's preload opens the connections. In a browser web.mjs does, and
+// listOnly is set: the web server only calls the BBSes in its list
+const api=window.omega ?? await import('./web.mjs'), audio=new Player()
 const modal=document.querySelector('dialog')
 const settings={cols:40,sound:true,crt:false,edits:{},last:''}
 try { Object.assign(settings,JSON.parse(localStorage.getItem('omega.v1'))) } catch {}
@@ -61,7 +63,10 @@ function highlight(i) {
   Array.from($('list').children).forEach((el,k)=>el.classList.toggle('selected',k===index%5))
 }
 function select(i) {
+  const step=i<index ? -1 : 1
   index=(i+boards.length)%boards.length
+  if (api.listOnly) for (let n=boards.length; n && !boards[index].address; n--)
+    index=(index+step+boards.length)%boards.length
   const page=Math.floor(index/5)
   $('page').textContent=label(page+1)
   $('groupName').textContent=boards[index].label
@@ -80,6 +85,7 @@ function select(i) {
   highlight(index)
 }
 function choose(i) {
+  if (api.listOnly && !boards[i].address) return
   highlight(i)
   if (boards[i].address) dial(boards[i].address)
   else edit()
@@ -125,6 +131,7 @@ async function validated(input) {
   return result
 }
 function direct() {
+  if (api.listOnly) return
   popup('Direct dial')
   const host=field('Host or IP address',settings.last,300,'bbs.example:6400')
   $('fields').append(node('p','Raw TCP · Default port 6400 · No encryption'))
@@ -136,6 +143,7 @@ function direct() {
   host.focus()
 }
 function edit() {
+  if (api.listOnly) return
   const board=boards[index]
   popup('Edit slot · '+label(Math.floor(index/5)+1)+' / '+(index%5+1))
   const name=field('BBS name',board.name,40)
@@ -214,7 +222,8 @@ $('help').onclick=()=>{
   popup('Keyboard')
   for (const [left,right] of [
     ['↑ ↓  /  ← →','Select a BBS / turn page'],['1–5  /  Enter','Dial numbered or selected BBS'],
-    ['Space  /  Home  /  P','Next group / first / personal'],['F1  /  F3  /  S','Direct dial / edit / search'],
+    ['Space  /  Home  /  P','Next group / first / personal'],
+    api.listOnly ? ['S','Search'] : ['F1  /  F3  /  S','Direct dial / edit / search'],
     ['R  /  C','Redial / toggle columns'],['Esc · Ctrl+F1 · F8','Hang up and return'],
     ['Backspace','RetroBBS terminal detection'],['Shift+Enter · Shift+Home','Line feed / clear'],
     ['Ctrl+Shift+L','Switch PETSCII character set'],['Ctrl or Alt + 1–8','Text colors'],

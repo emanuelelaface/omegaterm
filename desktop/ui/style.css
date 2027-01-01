@@ -82,6 +82,7 @@ footer {height:clamp(42px,7.3vh,85px); padding:0 var(--pad); background:#171b39;
 #hangup {color:#ffb3be}
 .crt #monitor:after,.crt #home:after {content:'';position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(transparent 0 2px,#0003 2px 3px)}
 #home {position:relative}
+.web .empty,.web #dial,.web #edit,.single #pages,.single #search {display:none}
 dialog {width:min(580px,88vw);border:2px solid #656cba;background:#111630;color:var(--ink);box-shadow:8px 8px #03061c;padding:22px 26px;max-height:92vh}
 dialog::backdrop {background:#040519cc}
 .dialogHeader {justify-content:space-between; margin-bottom:16px; color:var(--aqua)}

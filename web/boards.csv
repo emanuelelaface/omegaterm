@@ -1,0 +1,117 @@
+group,name,address
+RetroBBS,Omega 64 BBS,omegabbs.scumm.it:6400
+RetroBBS,BBS DreanC64,bbsdreanc64.ddns.net:10000
+RetroBBS,LU4FBU BBS,lu4fbu.ddns.net:6400
+RetroBBS,LU8FJH BBS,lu8fjh-c64.ddns.net:6400
+RetroBBS,Lan64,lan64.ddns.net:6400
+RetroBBS,SolidState,bbs.solidstate.com.ar:6400
+RetroBBS,SotanoMsxBBS,sotanomsxbbs.org:6400
+RetroBBS,Temporal Vortex,bbs.gunstar.one:6400
+RetroBBS,Thierry's Lair,thierryslair.dynet.com:6400
+RetroBBS,Vaporatorius 64,jsanchez.ddns.net:6400
+C64,13th Floor,13th.hoyvision.com:6400
+C64,64 Vintage Remix BBS,64vintageremixbbs.dyndns.org:6400
+C64,8 Bit Playground,8bit.hoyvision.com:6502
+C64,Alamo BBS,alamobbs.mywire.org:6400
+C64,Altar of Wares,altarofwaresbbs.hopto.org:6464
+C64,Antidote,antidote.triad.se:64128
+C64,Arrakis,atl.ddns.net:6403
+C64,Atlantis / Surf Shop,ssbbs.ddns.net:6510
+C64,Bayou,jayctheriot.com:6401
+C64,Boar's Head Tavern,byob.hopto.org:64128
+C64,Borderline,borderlinebbs.dyndns.org:6400
+C64,C128 BBS,c128bbs.ddns.net:6301
+C64,C64U Club,c64u.club:6400
+C64,Cabin BBS,thecabinbbs.com:6400
+C64,Centronian BBS,bbs.centronian.ca:6400
+C64,Citadel 64,citadel64.thejlab.com:6400
+C64,Comm Adore BBS,adorebbs.ddns.com:6400
+C64,Commodore 64 BBS,commodore64bbs.com:6464
+C64,Commodore Image 6400,cib.dyndns.org:6400
+C64,Commodore Image 6401,cib.dyndns.org:6401
+C64,Commodore Image 6402,cib.dyndns.org:6402
+C64,Confusion Corner,confusioncornerbbs.ca:6400
+C64,Cottonwood,cottonwoodbbs.dyndns.org:6502
+C64,Crazy Terminal,crazytermbbs.duckdns.org:6411
+C64,Dark Endless,darkendlessbbs.hopto.org:6510
+C64,Dark Level,darklevel.hopto.org:64128
+C64,Deadzone,dzbbs.hopto.org:64128
+C64,Decades,decades.freeddns.org:6401
+C64,DeepSkies,bbs.deepskies.com:6400
+C64,Eaglewing,eaglewing1962.freeddns.org:6400
+C64,Enterprise,enterprisebbs.ddns.net:1701
+C64,Foxtrot BBS,foxtrotbbs.hopto.org:6400
+C64,Fria Bad,friabad.hopto.org:64128
+C64,Frozen Floppy,bbs.retrohack.se:64128
+C64,Goofs Garage,goofsgarage.com:6464
+C64,Hidden,the-hidden.hopto.org:64128
+C64,High Desert,highdesertbbs.ddns.net:6400
+C64,Image 2.0 HQ,cib.dyndns.org:6407
+C64,ItchyButt,itchybutt.org:6502
+C64,Kats Alley,tka.8bitboyz.com:6400
+C64,Lexicon,lexiconbbs.com:6400
+C64,Lost Caverns,tlcbbs.dynu.net:6400
+C64,Madworld,madworldbbs.com:52146
+C64,Macungie Express,macungie-express.ddns.net:7246
+C64,Microtown,microtownbbs.com:6400
+C64,Nuclear Reactor,nukebbs.ddns.me:1541
+C64,Oasis,oasisbbs.hopto.org:6400
+C64,Optical Illusion,optical.c64bbs.nu:64128
+C64,Particles,particlesbbs.dyndns.org:6400
+C64,Petit Caillou,bay.jayscafe.net:6402
+C64,Port of Call,pocbbs.duckdns.org:6400
+C64,Rapid Fire,rapidfire.hopto.org:64128
+C64,Rat's Den,bbs.catracing.org:6400
+C64,Raveolution,raveolution.hopto.org:64128
+C64,Reign of Fire II 6400,call.rofbbs.com:6400
+C64,Reign of Fire II 8502,call.rofbbs.com:8502
+C64,Retrograde,cib.dyndns.org:6428
+C64,Retrograde II,cib.dyndns.org:6404
+C64,Sawblade,cib.dyndns.org:6464
+C64,Snobsoft,snobsoft.de:6401
+C64,Streetcorner,streetcorner.ddns.net:6400
+C64,Surf Shop II,ssbbs.ddns.net:6502
+C64,Time Warp BBS,twb.wrgnbr.com:6896
+C64,Toby's Pink BBS,tluhtmntkwexale3.myfritz.net:6400
+C64,Valley,valley64.com:6400
+C64,Westwood,westwoodbbs.net:64738
+C64,Willow Creek,willowcreekbbs.dynu.net:6400
+C64,Wrong Number II,cib.dyndns.org:6405
+C64,Wrong Number IV,wn4.wrgnbr.com:6482
+C64,Wrong Number VI,wn6.wrgnbr.com:6411
+C64,Zelch,coffeemud.net:6502
+Other,Community,mutinybbs.com:2300
+Other,Old School,mb.oldschoolbbs.com:8888
+Other,Retrocampus,bbs.retrocampus.com:6510
+Other,The Lost Chord 40 COL,tlcbbs.synchro.net:64
+Other,The Lost Chord 80 COL,tlcbbs.synchro.net:128
+Other,The Old Net,theoldnet.com:6400
+Other,Taco Pronto 2064,tacopronto.bbs.io:2064
+Other,Taco Pronto 2128,tacopronto.bbs.io:2128
+Other,Word BBS,wordbbs.hopto.org:64128
+Amiga,Reign of Fire I,call.rofbbs.com:6800
+Amiga,Absinthe,absinthebbs.net:1940
+Amiga,CIA Amiga,ciaamiga.org:6400
+Amiga,Future World2,fw2.cnetbbs.net:6800
+Amiga,Heights BBS,hightsbbs.hightspc.net:6860
+Amiga,Hobbit Empire,bbs.hobitempire.net:6501
+Amiga,LV-426 BBS,lv426bbs.hopto.org:6464
+Amiga,scbbs.ddns.net,scbbs.ddns.net:6400
+Amiga,Frontiers,frontiers.dotoran.com:9892
+Amiga,Wrong Number,wn4.wrgnbr.com:6400
+Amiga,68K Time Machine,68ktm.ddns.net:1024
+Amiga,Genetic Point BBS,g-point.tunk.org:500
+Amiga,South Central,southcentral.se:1023
+Amiga,Itchy Butt,itchybutt.org:6400
+Issues,Anarchy Underground,aubbs.dyndns.org:2300
+Issues,Avalon Isle,xvalonisle.ddns.net:6400
+Issues,Fone Company,tfcbbs.com:6464
+Issues,Fourth Dimension,fodi.bounceme.net:6400
+Issues,HackiShack,bbs.hackishack.online:6401
+Issues,Nero's Domain,nerosdomain.online:6400
+Issues,Reflections,reflections.hopto.org:64128
+Issues,Vision,visionbbs.ddns.net:6400
+Issues,Commodore4Ever,c4everbbs.ddnsgeek.com:20098
+Issues,Retrocent,cib.dyndns.org:6465
+Issues,Satellite4,satellite4.dynu.net:6400
+Issues,Tardis BBS,bbs1.tardisbbs.com:6411
