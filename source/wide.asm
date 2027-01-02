@@ -711,7 +711,7 @@ wideIrq
     sta $d018
     lda #$3b
     sta $d011
-    jmp KRNIRQ
+!if SERIAL = 56 { jmp IRQEXIT } else { jmp KRNIRQ }
 wBottomIrq
     lda $dd00
     and #$fd

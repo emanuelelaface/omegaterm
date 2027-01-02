@@ -10,11 +10,7 @@ initChoice !byte 1            ; 1200 only when the user explicitly presses I
 serIndex   !byte 0
 serTicks   !byte 0
 serCount   !byte 0
-!if SERIAL = 56 {
-    pulseMin = 6
-    pulseMax = 18
-pulseWidth !byte 13       ; six cycles per step
-} else {
+!if SERIAL != 56 {
     pulseMin = 6
     !if SERIAL = 38 {
         pulseMax = 30
@@ -71,6 +67,7 @@ netConnect
     jsr SendByte
     lda #32
     jsr SendByte
+    jsr dialQuote
     ldx #0
 -   lda host,x
     beq +
@@ -93,8 +90,21 @@ dialSuffix
     inx
     bne -
 dialCR
+    jsr dialQuote
     lda #13
     jmp SendByte
+; Zimodem reads these letters right after ATD as options, not as a name.
+dialQuote
+    ldx #5
+-   lda dialOptions,x
+    cmp host
+    beq +
+    dex
+    bpl -
+    rts
++   lda #$22
+    jmp SendByte
+dialOptions !text "eprstx"
 defaultPort !text ":6400"
 
 openSerial
@@ -176,7 +186,7 @@ GetParam
     rts
 serialRead
     php
-    jsr serWindow
+!if SERIAL != 56 { jsr serWindow }
     sei
     jsr hwRead
     bcc +

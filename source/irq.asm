@@ -45,7 +45,12 @@ ExitIrq
     lda #$18
     sta $d018
     lda #$3b                 ; match text YSCROLL; no intervening idle line
+!if SERIAL = 56 {
+    sta $d011                ; the modem needs the border. The lower interrupt
+    jmp IRQEXIT              ; reads the keyboard
+} else {
     bne irqShow
+}
 irqPlain
     lda $d011
     and #$7f

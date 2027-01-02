@@ -15,10 +15,12 @@ serialMenu
     lda initLo,x
     ldy initHi,x
     jsr menuString
+!if SERIAL != 56 {
     +MenuOut pulseKeys
     lda #0
     ldx pulseWidth
     jsr PRNINT
+}
     +SetCursor 0,19
     lda reason
     beq serialMenuDone
@@ -65,7 +67,6 @@ serialKey
     lda #0
     sta baseChoice
     beq updatePanel
-}
 +   cmp #'<'
     bne +
     lda pulseWidth
@@ -79,9 +80,11 @@ serialKey
     cmp #pulseMax
     beq updatePanel
     inc pulseWidth
+    bne updatePanel
+}
++   jmp plainKey
 updatePanel
     jmp Redraw
-+   jmp plainKey
 
 serialKeys  !text $9f,"F5",$05," TERMINAL"
 !if SERIAL != 56 {
@@ -97,7 +100,9 @@ initHi    !byte >ir0,>ir1,>ir2
 ir0       !text "300 ",0
 ir1       !text "1200",0
 ir2       !text "2400",0
+!if SERIAL != 56 {
 pulseKeys !text $9f,"   < >",$05," RTS ",0
+}
 serialTimeout !text $96,"SERIAL TIMEOUT - CHECK MODEM / CTS",0
 serialMissing !text $96,"ACIA NOT FOUND - CHECK BASE",0
 serialError   !text $96,"SERIAL DATA ERROR - CHECK SPEED",0

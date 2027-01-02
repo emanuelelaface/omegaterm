@@ -456,7 +456,7 @@ finishSplit
     sta $0314
     lda #>Irq
     sta $0315
-    jmp IRQEXIT
+!if SERIAL = 56 { jmp KRNIRQ } else { jmp IRQEXIT }
 ; -----------------------------------------------------------------------------
 ; 181: Set text window, requires 2 parameters, top and bottom rows
 

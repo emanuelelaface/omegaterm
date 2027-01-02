@@ -1,6 +1,8 @@
 """Run each assembled serial client against a flow-controlled virtual modem.
 The User Port model puts individual 8N1 bits on PB0 at real line speed. It
-decodes PA2 transitions independently of the routines in the program.
+decodes PA2 transitions independently of the routines in the program. It can
+also behave like a modem that checks RTS in software and sends more bytes
+after the C64 has released it, as Zimodem does on an ESP8266.
 """
 import re
 import unittest
@@ -37,6 +39,22 @@ class Link(Bus):
         self.volumes = []
         self.chip_timer = None
         self.fakeDrive = True
+        self.cycles, self.lines = (63, 312) if pal else (65, 263)
+        self.extra = []             # delays of bytes sent after RTS is released
+        self.due = []
+        self.frames = []            # start and end of each byte on the line
+        self.badstops = 0
+        self.timer_b = None
+
+    def scanline(self, now):
+        return now//self.cycles % self.lines
+
+    def begin(self, start):
+        self.start = start
+        self.active = self.rx.pop(0)
+        self.frames.append((start, start+10*self.period))
+        self.stop = 0 if self.badstops else 1
+        self.badstops -= not self.stop
 
     def wire(self, now):
         # Start the next byte only when the previous stop bit has finished.
@@ -47,11 +65,13 @@ class Link(Bus):
                 self.full = self.active
             self.active = None
             if self.rts and self.rx:
-                self.start += 10*self.period
-                self.active = self.rx.pop(0)
+                self.begin(self.start+10*self.period)
         if self.rts and self.active is None and self.rx:
-            self.start = now+self.delay
-            self.active = self.rx.pop(0)
+            self.begin(now+self.delay)
+        while self.due and now >= self.due[0] and self.active is None:
+            when = self.due.pop(0)
+            if self.rx:
+                self.begin(max(when, self.start+10*self.period))
 
     def flow(self, enabled):
         now = self.cpu.processorCycles
@@ -59,6 +79,7 @@ class Link(Bus):
         if self.rts != enabled:
             self.held.append((now,enabled))
             self.rts = enabled
+            self.due = [] if enabled else [now+d for d in self.extra]
             self.wire(now)
 
     def __getitem__(self, a):
@@ -72,12 +93,22 @@ class Link(Bus):
                     return 1
                 return 0
             if self.target == 'up':
+                if a == 0xd012:
+                    return self.scanline(now) & 255
+                if a == 0xd011:
+                    return self.io[0x11] & 127 | self.scanline(now) >> 8 << 7
+                if a == 0xdc07:
+                    start, value = self.timer_b
+                    value -= now-start
+                    if value < 0:
+                        value += self.io[0xc07]*256+self.io[0xc06]+1
+                    return value >> 8 & 255
                 if a == 0xdd01:
                     self.wire(now)
                     bit = 1
                     if self.active is not None and now >= self.start:
                         pos = int((now-self.start)/self.period)
-                        bit = ((0x200 | self.active<<1) >> pos) & 1
+                        bit = ((self.stop<<9 | self.active<<1) >> pos) & 1
                     return (self.io[0xd01]&0xbe) | (64 if self.cts else 0) | bit
             elif any(base <= a <= base+7 for base in BASES):
                 assert self.base <= a <= self.base+7,hex(a)
@@ -106,6 +137,8 @@ class Link(Bus):
                 self.timer_a = 1+self.io[0xd04]+self.io[0xd05]*256
                 self.chip_timer = now+self.timer_a if v&1 else None
             if self.target=='up':
+                if a==0xdc0f and v&16:
+                    self.timer_b = now, self.io[0xc07]*256+self.io[0xc06]
                 if a==0xdd01:
                     self.flow(v&6==6)
                 if a==0xdd00:
@@ -152,7 +185,7 @@ class Link(Bus):
                 return False
             b.wire(b.cpu.processorCycles)
             return (not b.rx and b.active is None and b.full is None and not b.rts and
-                    (b.target=='up' or b.get('acHead')==b.get('acTail')))
+                    (b.get('upCount')<b.get('upNext') if b.target=='up' else b.get('acHead')==b.get('acTail')))
         self.run(done,limit)
         assert not self.serial_errors and not self.controls
 
@@ -183,6 +216,12 @@ class TestSerial(unittest.TestCase):
                 b.back()
                 b.connect(b'HELLO.EXAMPLE')
                 self.assertTrue(b.sent().endswith(b'ATD hello.example:6400\r'))
+                # Zimodem reads e, p, r, s, t and x after ATD as options
+                for name in b'THECABINBBS.COM', b'EAGLE.EXAMPLE:23', b'SSBBS.DDNS.NET':
+                    b.back()
+                    b.connect(name)
+                    full=name.lower() if b':' in name else name.lower()+b':6400'
+                    self.assertTrue(b.sent().endswith(b'ATD "'+full+b'"\r'), b.sent()[-40:])
 
     def test_feature_replies(self):
         for target in TARGETS:
@@ -238,10 +277,30 @@ class TestSerial(unittest.TestCase):
                     b.feed(b'\xff\x83'+samples+bytes.fromhex('00 fe ff a3 82 fe'))
                     sound=[v for t,v in b.volumes]
                     if target=='up':
-                        self.assertEqual(sound[:2],[0,0])
-                        sound=sound[2:]
+                        # The bytes received with the command are played first. The
+                        # last of them fills the gap before the next start bit.
+                        n=next(i for i in range(0,len(expected),2) if sound[i:i+2]!=expected[i:i+2])
+                        self.assertEqual(sound[n:n+2],expected[n-2:n] if n else [0,0])
+                        del sound[n:n+2]
                     self.assertEqual(sound[:len(expected)],expected)
                     self.assertEqual(b.sent(),b'\x02')
+
+    def test_pcm_with_many_pauses(self):
+        # Each pause is long enough to look at the clock. The time limit
+        # must start again with the next byte.
+        for target in TARGETS:
+            with self.subTest(target=target):
+                b=Link(target).boot().raw()
+                b.tickstep=8000
+                b.rx.extend(b'\xff\x83')
+                for _ in range(260):
+                    b.rx.extend(b'\x88')
+                    b.run(lambda t: not t.rx and t.active is None and t.full is None)
+                    end=b.cpu.processorCycles+11_000
+                    b.run(lambda t: t.cpu.processorCycles>end)
+                self.assertTrue(b.get('connected'))
+                b.feed(bytes.fromhex('00 fe ff a3 82 fe'))
+                self.assertEqual(b.sent(),b'\x02')
 
     def test_outgoing_keyboard_and_direct_mode(self):
         for target in TARGETS:
@@ -281,7 +340,10 @@ class TestSerial(unittest.TestCase):
                 b.held.clear()
                 b.cpu.processorCycles = 118*63
                 b.call('serialRead')
-                self.assertGreaterEqual(b.held[0][0],129*63)
+                if target=='up':
+                    self.assertFalse(b.held)        # it only listens in the border
+                else:
+                    self.assertGreaterEqual(b.held[0][0],129*63)
                 self.assertFalse(b.rts)
                 self.assertFalse(b.controls)
 
@@ -291,7 +353,7 @@ class TestSerial(unittest.TestCase):
                 b=Link(target).boot().raw()
                 for key in ('keypress','xkey'):
                     setattr(b,key,True)
-                    b.feed(b'\xff\x83'+b'\x8f'*16+bytes.fromhex('00 fe ff a3 82 fe'))
+                    b.feed(b'\xff\x83'+b'\x8f'*(160 if target=='up' else 16)+bytes.fromhex('00 fe ff a3 82 fe'))
                     setattr(b,key,False)
                 self.assertEqual(b.sent(), b'\xff\x02'*2)
                 b.rx.extend(b'\xff\x82\x40')
@@ -321,18 +383,74 @@ class TestSerial(unittest.TestCase):
 
     def test_user_port_phase_variation_and_rts(self):
         for pal in (True,False):
-            b=Link('up',pal).boot()
-            press(b,b'<')
-            press(b,b'>')
-            self.assertEqual(b.get('pulseWidth'),13)
-            b.raw()
-            for phase in range(0,84):
-                b.delay=phase
-                b.rx.extend(bytes([(phase*89+13)&255]))
-                b.call('GetParam')
-                self.assertEqual(b.cpu.a,(phase*89+13)&255,(pal,phase))
-                self.assertFalse(b.rts)
-            self.assertTrue(all(b.held[i+1][0]-t<120 for i,(t,en) in enumerate(b.held) if en))
+            for split in (False,True):
+                with self.subTest(pal=pal,split=split):
+                    b=Link('up',pal).boot().raw()
+                    if split:
+                        b.feed(bytes([255,0xb3,0x8c,0x60,254]))
+                    b.held.clear()
+                    b.frames.clear()
+                    for phase in range(84):
+                        b.delay=phase
+                        b.rx.extend(bytes([(phase*89+13)&255]))
+                        b.call('GetParam')
+                        self.assertEqual(b.cpu.a,(phase*89+13)&255,phase)
+                        self.assertFalse(b.rts)
+                    # RTS and every byte stay clear of the badlines, 51 to 243
+                    for when,enabled in b.held:
+                        line=b.scanline(when)
+                        self.assertTrue(line<=18 or line>=(256 if split else 244),(line,enabled))
+                    for when in (t for frame in b.frames for t in frame):
+                        line=b.scanline(int(when))
+                        self.assertTrue(line<51 or line>=(256 if split else 244),line)
+
+    def test_user_port_modem_ignores_rts_for_a_while(self):
+        text=bytes(33+i%60 for i in range(400))
+        data=bytes(range(256))*4
+        samples=bytes(range(1,256))*2
+        for pal in (True,False):
+            # The next byte of a FIFO, one after an interrupt, and the two of
+            # a flush() with a pause of a millisecond in between
+            for extra in [0],[180],[90,700],[200,1450]:
+                with self.subTest(pal=pal,extra=extra):
+                    b=Link('up',pal).boot().raw()
+                    b.extra=extra
+                    b.feed(b'\x93'+text+b'\xff\xa3\x82\xfe',4_000_000)
+                    shown=''.join(b.screen_lines())
+                    self.assertEqual(shown[:len(text)].upper(),''.join(map(chr,text)).upper())
+                    b.feed(block(0x2000,data)+b'\xff\xa3\x82\xfe',4_000_000)
+                    self.assertEqual(b.ram[0x2000:0x2000+len(data)],data)
+                    b.volumes.clear()
+                    b.feed(b'\xff\x83'+samples+bytes.fromhex('00 00 00 00 00 00 fe ff a3 82 fe'),4_000_000)
+                    played=iter(v|w<<4 for v,w in zip(*[iter(v for _,v in b.volumes)]*2))
+                    self.assertTrue(all(s in played for s in samples))
+                    self.assertEqual(b.sent(),b'\x02'*3)
+
+    def test_user_port_survives_a_bad_byte(self):
+        b=Link('up').boot().raw()
+        b.badstops=1
+        b.feed(b'\x93HELLO\xff\xa3\x82\xfe')
+        self.assertEqual(b.sent(),b'\x02')
+        self.assertEqual(b.get('reason'),0)
+        # A modem at the wrong speed never sends a correct stop bit
+        b.badstops=40
+        b.rx.extend(b'A'*40)
+        b.run('menuWait',3_000_000)
+        self.assertEqual(b.get('reason'),ord('E'))
+        self.assertFalse(b.rts or b.get('connected'))
+
+    def test_user_port_keeps_keys_during_a_command(self):
+        b=Link('up').boot().raw()
+        b.feed(b'\xff')
+        b.ram[0xc6]=1
+        b.ram[0x277]=65
+        end=b.cpu.processorCycles+40_000
+        b.run(lambda t: t.cpu.processorCycles>end)
+        self.assertEqual((b.sent(),b.ram[0xc6]),(b'',1))
+        b.keys.append(65)
+        b.feed(b'\xa3\x82\xfe')
+        b.run(lambda t: not t.keys and t.cpu.pc==t.labels['IdleLoop'])
+        self.assertEqual(b.sent(),b'\x02A')
 
     def test_line_timeout_and_reopen(self):
         for target in TARGETS:

@@ -188,6 +188,14 @@ IdleLoop
 HaveByte
     jsr rxPop
 } else {
+!if SERIAL = 56 {
+    lda $c6
+    beq +
+    jsr Keyboard
++   lda upCount
+    cmp upNext
+    bcs HaveByte
+}
     jsr StartCRSR
 IdleLoop
     jsr BlinkCRSR
@@ -200,6 +208,12 @@ IdleLoop
     jsr NoChar
     jmp IdleLoop
 +   jsr StopCRSR
+!if SERIAL = 56 {
+    jmp +
+HaveByte
+    jsr serialRead
++
+}
     lda RXBYTE
 }
     cmp #$ff
@@ -261,6 +275,16 @@ CallCmd
 
 Keyboard
     jsr checkMenu
+!if SERIAL = 56 {
+    bit FLAGS1              ; a command can take two bursts. Keep the key for
+    bpl +                   ; later, except RUN/STOP and F8
+    lda $0277
+    cmp #3
+    beq +
+    cmp #$8c
+    bne keyDone
++
+}
     jsr READKB
     beq keyDone
     cmp #$89                ; C=+F1 and SHIFT+F1 share a PETSCII code
