@@ -17,7 +17,7 @@ The page needs a recent browser. It is tested with Chrome. On [a phone or tablet
 3. When RetroBBS asks for terminal detection, press **Backspace**, or **DEL** on a phone.
 4. Press **Esc** to hang up or **Ctrl+F1** or **F8** to leave even during an incoming file prompt. **R** redials from the directory.
 
-The connection is encrypted between the browser and the web server. From there to the BBS it is raw TCP. Use a dedicated BBS password. There is no ANSI emulation, Telnet option negotiation or IAC escaping. The 116 destinations include hosts reported offline and hosts that use other protocols. Inclusion does not establish that a board is reachable or compatible. The page shows [the C64 directory](../directory/README.md), with thanks to Microtown BBS and SolidState.
+The connection is encrypted between the browser and the web server. From there to the BBS it is raw TCP. Use a dedicated BBS password. There is no ANSI emulation, Telnet option negotiation or IAC escaping. The list includes hosts reported offline and hosts that use other protocols. Inclusion does not establish that a board is reachable or compatible. The page shows [the C64 directory](../directory/README.md), with thanks to Microtown BBS and SolidState.
 
 ## HVSC and SID playback
 

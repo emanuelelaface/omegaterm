@@ -12,7 +12,7 @@ searchStart  !byte 0
 matchNo      !byte $ff
 needle       !fill 28,0
 typedName    !fill 28,0
-groupPages   !byte 0,2,17,19,22,25
+groupPages   !byte 0,2,17,19,22,25   ; from the list, see loadBook
 groupLo      !byte <gRetro,<gC64,<gOther,<gAmiga,<gIssues,<gPersonal
 groupHi      !byte >gRetro,>gC64,>gOther,>gAmiga,>gIssues,>gPersonal
 gRetro       !text "RETROBBS",0
@@ -178,7 +178,7 @@ firstPage
     lda #0
     beq selectPage
 personalPage
-    lda #25
+    lda groupPages+5
     bne selectPage
 nextGroup
     ldx groupNo

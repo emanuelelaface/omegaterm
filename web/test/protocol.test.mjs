@@ -24,8 +24,9 @@ function session(cols=40, io={}) {
 }
 
 test('directory snapshot, pages by group and empty slots',()=>{
-  const rows=directory(readFileSync(new URL('../../directory/boards.csv',import.meta.url),'utf8'))
-  assert.equal(rows.filter(b=>b.address).length,116)
+  const csv=readFileSync(new URL('../../directory/boards.csv',import.meta.url),'utf8')
+  const rows=directory(csv)
+  assert.equal(rows.filter(b=>b.address).length,csv.trim().split('\n').length-1)
   assert.deepEqual(rows.map(b=>b.index),[...rows.keys()])
   // No page is empty. A group never shares one with another
   for (let i=0;i<rows.length;i+=5) {

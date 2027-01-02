@@ -1,7 +1,9 @@
 """Exercise the disk directory and its actual keyboard, IEC and UCI paths."""
 import csv
 import sys
+from tempfile import TemporaryDirectory
 import unittest
+from pathlib import Path
 
 from machine import Bus, LABEL, PRG, ROM, ROOT, word
 from test_uci import block
@@ -9,9 +11,24 @@ from test_wide import key
 sys.path.insert(0,str(ROOT/'tools'))
 import catalog
 
-DEFAULT = catalog.build()
+BOOK = catalog.build()              # OMEGA.BOOK as it is on the disk
+LAST = 159*64
+DEFAULT = BOOK[:LAST]+bytes(64)     # and in memory, without the pages of the groups
 START = 0x4d00
 END = START + len(DEFAULT)
+
+def built(*rows):
+    """A list of its own: these tests must not depend on who is in the real one."""
+    with TemporaryDirectory() as folder:
+        path = Path(folder)/'boards.csv'
+        path.write_text('\n'.join(['group,name,address',*rows]))
+        return catalog.build(path)
+
+def filled(**groups):
+    return built(*(f'{g},{g} {n},{g}-{n}.test:6400' for g,count in groups.items() for n in range(count)))
+
+SAMPLE = built('RetroBBS,Home,home.test:6400','C64,Two ports 40,two.test:6400','C64,Two ports 80,two.test:6401',
+               *(f'C64,Filler {n},filler{n}.test:23' for n in range(10)),'Issues,Microtown,microtown.test:6400')
 
 def press(b,keys,limit=1_500_000):
     b.keys.extend(keys)
@@ -19,13 +36,13 @@ def press(b,keys,limit=1_500_000):
     b.run('menuWait',limit=limit)
     assert not b.keys
 
-def load(b=None):
+def load(b=None, book=BOOK):
     if b is None:
         b=Bus().boot()
-    b.iec_files[8,b'OMEGA.BOOK'] = DEFAULT
+    b.iec_files[8,b'OMEGA.BOOK'] = book
     press(b,b'\x88')
     assert b.iec_requests[-1] == (8, b'OMEGA.BOOK,S,R', 2)
-    assert b.ram[START:END] == DEFAULT
+    assert b.ram[START:END] == book[:LAST]+bytes(64)
     return b
 
 def record(b,index):
@@ -39,7 +56,7 @@ class TestDirectory(unittest.TestCase):
         self.assertEqual(LABEL['catalog'], START)
         self.assertEqual(LABEL['directoryCode'], END)
         self.assertLessEqual(LABEL['directoryEnd'],0x8000)
-        self.assertNotIn(DEFAULT,PRG)
+        self.assertNotIn(BOOK,PRG)
         self.assertNotIn(b'OMEGABBS.SCUMM.IT',PRG)
         self.assertFalse((ROOT/'build/OMEGA.BOOK').exists())
         with DiskImage(ROOT/'build/omegaterm.d64') as disk:
@@ -48,14 +65,59 @@ class TestDirectory(unittest.TestCase):
                               (b'OMEGATERM-SL','PRG'),(b'OMEGATERM-UP','PRG'),
                               (b'OMEGA.BOOK','SEQ')])
             with disk.path(b'OMEGA.BOOK').open() as f:
-                self.assertEqual(f.read(),DEFAULT)
+                self.assertEqual(f.read(),BOOK)
             with disk.path(b'OMEGATERM').open() as f:
                 self.assertEqual(f.read(),PRG)
         with (ROOT/'directory/boards.csv').open() as f:
             rows=list(csv.DictReader(f))
         self.assertEqual(len(rows),len({r['address'] for r in rows}))
         self.assertEqual(len(rows),sum(int(bool(c)) for c in DEFAULT[::64]))
-        self.assertEqual(len(DEFAULT),160*64)
+        self.assertEqual(len(BOOK),160*64)
+
+    def test_groups_take_the_pages_they_need(self):
+        book=filled(RetroBBS=4,C64=12,Other=10,Issues=18,Personal=2)
+        b=load(book=book)
+        groups='RetroBBS','C64','Other','Amiga','Issues','Personal'
+        for page in range(32):
+            # groupNo is the title on the screen. No page without entries before Personal
+            group=groups[b.get('groupNo')]
+            names=[record(b,page*5+n)[1].decode() for n in range(5)]
+            self.assertEqual({n.split()[0] for n in names if n},
+                             {group.upper()} if page < 11 else set(),page)
+            press(b,b'+')
+        self.assertEqual(b.get('directoryPage'),0)
+        # The pages of the real list
+        b=load()
+        with (ROOT/'directory/boards.csv').open() as f:
+            expected={r['address'].upper():r['group'] for r in csv.DictReader(f)}
+        for page in range(32):
+            for n in range(5):
+                address=record(b,page*5+n)[0].decode()
+                if address:
+                    self.assertEqual(groups[b.get('groupNo')],expected.pop(address))
+            press(b,b'+')
+        self.assertFalse(expected)
+
+    def test_full_list(self):
+        b=load(book=filled(RetroBBS=1,Personal=154))
+        self.assertEqual(record(b,158)[0],b'PERSONAL-153.TEST:6400')
+        press(b,b'P')
+        self.assertEqual(b.get('directoryPage'),1)
+        for groups in ({'RetroBBS':1,'Personal':155},{'C64':156},{'Other':1,'Nobody':1}):
+            with self.assertRaises(ValueError):
+                filled(**groups)
+
+    def test_list_of_an_older_disk(self):
+        # Fixed pages, and nothing in the last record
+        old=bytearray(160*64)
+        for n in (0,10,85,95,110,125):
+            old[n*64:n*64+10]=b'OLD%03d.T:1'%n
+            old[n*64+36:n*64+39]=b'OLD'
+        b=load(book=bytes(old))
+        for book,pages in ((bytes(old),(0,2,17,19,22,25)),(SAMPLE,(0,1,4,4,4,5)),
+                           (bytes(old),(0,2,17,19,22,25))):
+            load(b,book)
+            self.assertEqual(tuple(b.mem('groupPages',6)),pages)
 
     def test_every_populated_record_in_6510_dialer(self):
         b=load()
@@ -85,9 +147,9 @@ class TestDirectory(unittest.TestCase):
         self.assertFalse(b.cmdlog)
 
     def test_pages_groups_and_wrap(self):
-        b=load()
-        for k,page in [(b'-',31),(b'+',0),(b' ',2),(b' ',17),(b' ',19),
-                       (b' ',22),(b' ',25),(b' ',0),(b'P',25),(b'\x13',0),
+        b=load(book=filled(RetroBBS=4,C64=12,Other=10,Amiga=1,Issues=18,Personal=2))
+        for k,page in [(b'-',31),(b'+',0),(b' ',1),(b' ',4),(b' ',6),
+                       (b' ',7),(b' ',11),(b' ',0),(b'P',11),(b'\x13',0),
                        (b'\x1d',1),(b'\x9d',0)]:
             press(b,k)
             self.assertEqual(b.get('directoryPage'),page)
@@ -132,19 +194,19 @@ class TestDirectory(unittest.TestCase):
         self.assertEqual(b.screen_lines(),edited)
 
     def test_find_next_select_disconnect(self):
-        b=load()
-        press(b,b'SCIB.DYNDNS.ORG\r')
+        b=load(book=SAMPLE)
+        press(b,b'STWO.TEST\r')
         first=b.get('matchNo')
-        self.assertEqual(record(b,first)[0],b'CIB.DYNDNS.ORG:6400')
+        self.assertEqual(record(b,first)[0],b'TWO.TEST:6400')
         press(b,b'N')
-        self.assertEqual(record(b,b.get('matchNo'))[0],b'CIB.DYNDNS.ORG:6401')
+        self.assertEqual(record(b,b.get('matchNo'))[0],b'TWO.TEST:6401')
         press(b,b'SMICROTOWN\r')
         match=b.get('matchNo')
         self.assertEqual(record(b,match)[1],b'MICROTOWN')
         self.assertEqual(b.get('directoryPage'),match//5)
         b.keys.append(49+match%5)
         b.run('TerminalLoop')
-        self.assertEqual(b.cmdlog[0],b'\x03\x07'+word(6400)+b'microtownbbs.com\0')
+        self.assertEqual(b.cmdlog[0],b'\x03\x07'+word(6400)+b'microtown.test\0')
         key(b,0x8c)
         b.run('menuWait')
         self.assertEqual(b.get('directoryPage'),match//5)
@@ -154,8 +216,8 @@ class TestDirectory(unittest.TestCase):
             self.assertTrue(screen[1].startswith('By EMANUELE LAFACE'))
             row=6+2*(match%5)
             self.assertEqual(screen[row].rstrip(),f'{match%5+1} MICROTOWN')
-            self.assertEqual(screen[row+1].rstrip(),'  MICROTOWNBBS.COM:6400')
-        self.assertEqual(b.ram[START:END],DEFAULT)
+            self.assertEqual(screen[row+1].rstrip(),'  MICROTOWN.TEST:6400')
+        self.assertEqual(b.ram[START:END],SAMPLE[:LAST]+bytes(64))
         press(b,b'SNOMATCH999\r')
         self.assertEqual(b.get('directoryPage'),match//5)
         if ROM:
@@ -197,7 +259,7 @@ class TestDirectory(unittest.TestCase):
     def test_boot_is_empty_and_never_opens_files(self):
         b=Bus()
         b.fakeDrive=True
-        b.iec_files[8,b'OMEGA.BOOK'] = DEFAULT
+        b.iec_files[8,b'OMEGA.BOOK'] = BOOK
         b.boot()
         for k in (b'1', b'+', b'-', b'SOMEGA\r'):
             press(b,k)
@@ -214,7 +276,7 @@ class TestDirectory(unittest.TestCase):
         self.assertEqual(b.get('directoryReleased'),0)
         self.assertEqual(b.ram[START:END],bytes(len(DEFAULT)))
         press(b,b'D')
-        b.iec_files[9,b'OMEGA.BOOK']=DEFAULT
+        b.iec_files[9,b'OMEGA.BOOK']=BOOK
         press(b,b'\x88')
         self.assertEqual(b.iec_requests[-1],(9,b'OMEGA.BOOK,S,R',2))
         self.assertEqual(b.ram[START:END],DEFAULT)
@@ -226,8 +288,8 @@ class TestDirectory(unittest.TestCase):
         b=load()
         press(b,b'\x865LOCAL.TEST:23\rPRIVATE\r')
         old=bytes(b.ram[START:END])
-        for bad in [b'',DEFAULT[:-1],DEFAULT+b'X',b'BBS:65536'+DEFAULT[9:],
-                    b'A'*36+DEFAULT[36:],DEFAULT[:36]+b'\x93'+DEFAULT[37:]]:
+        for bad in [b'',BOOK[:-1],BOOK+b'X',b'BBS:65536'+BOOK[9:],
+                    b'A'*36+BOOK[36:],BOOK[:36]+b'\x93'+BOOK[37:]]:
             b.iec_files[8,b'OMEGA.BOOK']=bad
             press(b,b'\x88Y')
             self.assertEqual(b.ram[START:END],old)
@@ -239,7 +301,7 @@ class TestDirectory(unittest.TestCase):
         self.assertIn(b'local.test',b.cmdlog[0])
 
     def test_wide_memory_only_keeps_directory(self):
-        b=load()
+        b=load(book=SAMPLE)
         press(b,b'C')
         b.connect()
         b.feed(block(0x8000,b'ABCDE'))
@@ -251,7 +313,7 @@ class TestDirectory(unittest.TestCase):
             self.assertIn('RELOAD FOR 80',b.screen_lines()[23])
         press(b,b'SMICROTOWN\r')
         self.assertEqual(record(b,b.get('matchNo'))[1],b'MICROTOWN')
-        self.assertEqual(b.ram[START:END],DEFAULT)
+        self.assertEqual(b.ram[START:END],SAMPLE[:LAST]+bytes(64))
         press(b,b'\x88')
         self.assertEqual(len(b.iec_requests),1)
         self.assertEqual(b.ram[0x8000:0x8005],b'ABCDE')

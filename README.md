@@ -62,7 +62,7 @@ Use a raw TCP port for PETSCII and Turbo56K. OmegaTerm treats `$FF` as a command
 
 The C64 starts with 160 empty slots. **F1** works without a disk. For the program and the BBS list, the [D64](build/omegaterm.d64) is all you need. All four programs share a single **OMEGA.BOOK** sequential file on that disk. Press **F7** in the local menu whenever you want to load or reload the list. Use **D** to select a drive from 8 through 15.
 
-The disk directory fills 32 pages with [116 destinations](directory/boards.csv) from [C64 BBS List](https://www.c64bbslist.com/) and [SolidState](https://solidstate.com.ar/bbsstatus/). Separate groups keep RetroBBS, C64, other PETSCII systems, Amiga boards and reported connection issues easy to browse. An entry can be offline or require another terminal protocol. Check [sources and corrections](directory/README.md) for details.
+The disk directory has 32 pages, with [more than 100 destinations](directory/boards.csv) from [C64 BBS List](https://www.c64bbslist.com/) and [SolidState](https://solidstate.com.ar/bbsstatus/). Separate groups keep RetroBBS, C64, other PETSCII systems, Amiga boards and reported connection issues easy to browse. An entry can be offline or require another terminal protocol. Check [sources and corrections](directory/README.md) for details.
 
 | Key | From the menu |
 |---|---|
@@ -76,7 +76,7 @@ The disk directory fills 32 pages with [116 destinations](directory/boards.csv) 
 | **F3**, then **1–5** | Replace the address and optionally change the name. An empty address clears the slot. RUN/STOP cancels editing |
 | **C** | Toggle 40/80 columns before dialing |
 
-**F3 edits are temporary.** They survive ordinary calls. F7 asks before replacing edited entries and checks the entire file before updating RAM. A failed read leaves the current list intact. To customize the disk permanently, edit [boards.csv](directory/boards.csv) and run `make disk`. The client reads the disk without writing to it.
+**F3 edits are temporary.** They survive ordinary calls. F7 asks before replacing edited entries and checks the entire file before updating RAM. A failed read leaves the current list intact. To customize the disk permanently, edit [boards.csv](directory/boards.csv) and [rebuild it](directory/README.md#maintain-the-list). The client reads the disk without writing to it.
 
 **Memory downloads.** A transfer into `$4D00–$7FFF` releases the directory for the incoming program. A transfer into `$7C00–$BFFF` (`$8000–$BFFF` in the serial programs) releases the wide display, the 31 kHz player and the scratch space for F7. Manual dialing and redial still work. Save or run the program before reloading OmegaTerm. Returning to BASIC releases both areas. `SYS 49152` alone restarts the manual dialer.
 

@@ -5,14 +5,13 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
-# These page boundaries also appear in source/directory.asm.
-GROUPS = {'RetroBBS':(0,10), 'C64':(10,85), 'Other':(85,95),
-          'Amiga':(95,110), 'Issues':(110,125), 'Personal':(125,160)}
+# In the order of source/directory.asm
+GROUPS = 'RetroBBS', 'C64', 'Other', 'Amiga', 'Issues', 'Personal'
 SLOTS, SIZE = 160, 64
+PAGE = 5 * SIZE
 
 def build(source=ROOT/'directory'/'boards.csv'):
-    data = bytearray(SLOTS * SIZE)
-    free = {name:start for name,(start,_) in GROUPS.items()}
+    records = {name:b'' for name in GROUPS}
     seen = set()
     with Path(source).open(encoding='utf-8-sig',newline='') as f:
         for i,row in enumerate(csv.DictReader(f),2):
@@ -28,9 +27,19 @@ def build(source=ROOT/'directory'/'boards.csv'):
             if address in seen:
                 raise ValueError(f'Duplicate address on row {i}')
             seen.add(address)
-            if group not in free or free[group] >= GROUPS[group][1]:
-                raise ValueError(f'Unknown or full group on row {i}')
-            offset = free[group]*SIZE
-            free[group] += 1
-            data[offset:offset+SIZE] = address.encode('ascii').ljust(36,b'\0') + name.encode('ascii').ljust(28,b'\0')
-    return bytes(data)
+            if group not in records:
+                raise ValueError(f'Unknown group on row {i}')
+            records[group] += address.encode('ascii').ljust(36,b'\0') + name.encode('ascii').ljust(28,b'\0')
+    # Each group takes the pages it needs, like in the web terminal. Personal
+    # has all the others.
+    data, pages = b'', []
+    for name in GROUPS:
+        data += bytes(-len(data) % PAGE)
+        pages.append(len(data) // PAGE)
+        data += records[name]
+    # The last record stays empty. Its name field has one letter for each group
+    # after the first, the page where it begins: see source/book_disk.asm.
+    space = (SLOTS - 1) * SIZE
+    if len(data) > space:
+        raise ValueError(f'{len(seen)} entries need more than {SLOTS * SIZE // PAGE} pages')
+    return data.ljust(space + 36,b'\0') + bytes(64 + n for n in pages[1:]).ljust(28,b'\0')

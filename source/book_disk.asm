@@ -162,10 +162,23 @@ validateRecord
     +Move $8800,catalog,$9000
     +Move $a000,catalog+$800,$c000
     +EnKernal a
+    ldx #4
+-   lda bookPages,x
+    bne +
+    lda oldPages,x
++   and #31
+    sta groupPages+1,x
     lda #0
+    sta bookPages,x
+    dex
+    bpl -
     sta bookDirty
     sta needle
     jmp firstPage
+; The name of the last record, always without an address, has the first page of
+; each group: a letter, @ for page 0. Older lists do not have it.
+bookPages = catalog+159*64+slotSize
+oldPages !byte 2,17,19,22,25
 badBook
     +EnKernal a
     jsr promptRow

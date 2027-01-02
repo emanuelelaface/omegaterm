@@ -11,6 +11,7 @@ import {crc16} from '../ui/protocol.mjs'
 
 const types={html:'text/html',css:'text/css',mjs:'text/javascript',png:'image/png',csv:'text/csv'}
 const list=new URL('../../directory/boards.csv',import.meta.url)
+const [,board,address]=(await readFile(list,'utf8')).trim().split(/\r?\n/).at(-1).split(',')
 const server=http.createServer(async(req,res)=>{
   const name=req.url.slice(1) || 'index.html'
   try {
@@ -41,7 +42,7 @@ const wait=(selector,value)=>page.waitForFunction(([s,v])=>{
   const el=document.querySelector(s)
   return !el.hidden && el.textContent.includes(v)
 },[selector,value])
-const ready=()=>page.waitForFunction(()=>document.querySelectorAll('.board').length===5)
+const ready=()=>page.locator('.board').first().waitFor()
 
 // One call. The gateway receives the address of the BBS in the token
 async function answer(dial) {
@@ -70,16 +71,15 @@ assert.equal(await free('Enter'),true)
 await page.evaluate(()=>document.activeElement.blur())
 await key('Home')
 await key('s')
-await page.locator('input').fill('solidstate')
+await page.locator('input').fill(board+' '+address)
 await page.locator('.option').first().click()
-assert.equal(await text('.selected b'),'SolidState')
-const address=await text('.selected small')
+assert.deepEqual([await text('.selected b'),await text('.selected small')],[board,address])
 await key('c')
 await page.reload()
 await ready()
 assert.equal(await page.locator('#col80').getAttribute('aria-pressed'),'true')
 await key('s')
-await page.locator('input').fill('solidstate')
+await page.locator('input').fill(board+' '+address)
 await page.locator('.option').first().click()
 
 let bbs=await answer('Enter')
