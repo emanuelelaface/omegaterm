@@ -3,6 +3,7 @@ import unittest
 from machine import Bus, LABEL, word
 from test_uci import block
 from test_directory import DEFAULT, START, END, load, press
+from test_wide import UPPER, upper
 
 CAPS = bytes.fromhex("ff a3 93 a3 a4 a4 05 fe")
 YES = bytes((4, 1, 1, 128))
@@ -191,6 +192,9 @@ class TestMuc(unittest.TestCase):
                 self.assertEqual(b.ram[LABEL['recordPtr']:LABEL['directoryEnd']],code)
                 self.assertEqual(b.ram[0xd000:0xdc00], snap[0xd000:0xdc00])
                 self.assertEqual(b.ram[0x8000:0x8400], snap[0x8000:0x8400])
+                self.assertEqual(b.ram[0x9000:LABEL['hfSetupEnd']], snap[0x9000:LABEL['hfSetupEnd']])
+                if wide:
+                    self.assertEqual(upper(b), UPPER)
                 self.assertEqual(b.ram[0xfffa:], snap[0xfffa:])
                 b.feed(CAPS)
                 self.assertEqual(b.tx, (b' '+YES)*(turn+1))

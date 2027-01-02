@@ -1,4 +1,5 @@
 import {binary} from './residfp-wasm.mjs'
+import {Resampler} from './mahoney.mjs'
 
 const rate=44100
 let compiled
@@ -40,6 +41,7 @@ export class Player {
     this.until=0
     this.silentUntil=0
     this.samples=[]
+    this.gaps=0             // times the sound has started, also after a pause
   }
   init(enabled) {
     this.enabled=enabled
@@ -66,20 +68,26 @@ export class Player {
     src.connect(this.gain)
     this.sources.add(src)
     src.onended=()=>this.sources.delete(src)
-    if (this.until<=ctx.currentTime) this.until=ctx.currentTime+0.07
+    if (this.until<=ctx.currentTime) {
+      this.until=ctx.currentTime+0.07
+      this.gaps++
+    }
     src.start(this.until)
     this.until+=data.length/hz
   }
   begin(kind) {
+    this.resampler=null
     // Reuse the expensive model tables across tunes. Leave the PCM and
     // Mahoney paths independent of SID emulation.
     if (kind!=='sid') return
     if (this.synth) this.synth.reset()
     else this.synth=new Synth()
   }
-  mahoney(samples,hz) {
-    if (this.ctx?.state==='running') this.play(samples,hz)
-    else {
+  stream(samples,hz) {
+    if (this.ctx?.state==='running') {
+      if (this.resampler?.from!==hz) this.resampler=new Resampler(hz,this.ctx.sampleRate)
+      this.play(this.resampler.push(samples),this.ctx.sampleRate)
+    } else {
       // Keep TCP credits paced even if the device or AudioContext is unavailable.
       this.silentUntil=Math.max(this.silentUntil,performance.now()/1000)+samples.length/hz
     }

@@ -33,9 +33,13 @@ RUN
 
 ## Radio and podcasts
 
-With the RetroBBS SID04 update, the native Ultimate client and the [web terminal](web/README.md#mahoney-audio) advertise **Mahoney 22 kHz** at login. It uses the C64's own SID; the Ultimate is used only for TCP/IP, without REU or cartridge audio. The actual sample rates are 21,894 Hz (PAL, 45 cycles) and 22,233 Hz (NTSC, 46 cycles). The legacy **Mahoney 16 kHz** profile remains available with SID03 servers and older Mahoney-capable clients. The web terminal uses the PAL rate and decodes the data in software. Choose a station or episode and press **Play**. On the C64, press **X** or **Space** to stop. The web terminal uses **Space**. Other boards can still use the standard Turbo56K 4-bit PCM player.
+At login RetroBBS asks the native Ultimate client and the [web terminal](web/README.md#radio-and-podcasts) which audio they can play, and uses the best. Choose a station or episode and press **Play**. On the C64, press **X** or **Space** to stop. The web terminal uses **Space**. Other boards can still use the standard Turbo56K 4-bit PCM player.
 
-The 22 kHz profile has been tested with the assembled 6510 code and a simulated UCI; real-hardware listening is not yet verified. It requires a continuous supply of large UCI reads. Sustained small replies or slow network/firmware may cause pauses; the queue never deliberately plays unpublished samples. Set the server environment variable `OMEGA_SID_MAX_HZ=16000` before restarting RetroBBS if needed. No menu changes are required.
+- **Mahoney 31 kHz** is for the native Ultimate client. The samples go to the volume register of the C64's own SID, one every 32 CPU cycles: 30,789 Hz on PAL and 31,960 Hz on NTSC. The Ultimate is used only for TCP/IP, without REU or cartridge audio.
+- **Mahoney 16 kHz** remains for servers older than the SID05 update, and for connections that cannot keep up with the other. 31 kHz needs 31 KB/s from the network and from the Ultimate, without long pauses. If the sound stops three times in the first 20 seconds, RetroBBS starts it again at 16 kHz. Set the server environment variable `OMEGA_SID_MAX_HZ=16000` to use nothing else.
+- The web terminal does not need the SID. It gets plain 8-bit samples at 32 kHz.
+
+The 31 kHz player has been tested with the assembled 6510 code and a simulated UCI. Listening on real hardware is not yet verified.
 
 The serial clients use standard Turbo56K PCM. SwiftLink carries up to 7,680 four-bit samples/s. Turbo232 and User Port carry up to 11,520. The live Mahoney extension carries one whole byte per sample and needs a faster link.
 
@@ -74,7 +78,7 @@ The disk directory fills 32 pages with [116 destinations](directory/boards.csv) 
 
 **F3 edits are temporary.** They survive ordinary calls. F7 asks before replacing edited entries and checks the entire file before updating RAM. A failed read leaves the current list intact. To customize the disk permanently, edit [boards.csv](directory/boards.csv) and run `make disk`. The client reads the disk without writing to it.
 
-**Memory downloads.** A transfer into `$4D00–$7FFF` releases the directory for the incoming program. A transfer into `$8000–$BFFF` releases the wide display and the scratch space for F7. Manual dialing and redial still work. Save or run the program before reloading OmegaTerm. Returning to BASIC releases both areas. `SYS 49152` alone restarts the manual dialer.
+**Memory downloads.** A transfer into `$4D00–$7FFF` releases the directory for the incoming program. A transfer into `$7C00–$BFFF` (`$8000–$BFFF` in the serial programs) releases the wide display, the 31 kHz player and the scratch space for F7. Manual dialing and redial still work. Save or run the program before reloading OmegaTerm. Returning to BASIC releases both areas. `SYS 49152` alone restarts the manual dialer.
 
 ## MUCSUFLI gallery
 

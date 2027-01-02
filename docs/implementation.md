@@ -75,7 +75,7 @@ OmegaTerm drains rejected blocks only where the declared length gives a boundary
 
 ## Wide display implementation
 
-A fresh load relocates the two 128-character fonts and optional renderer into VIC bank 2. `columns` in resident memory is zero for the standard terminal, `$80` for the wide terminal and `$40` after the workspace has been released. Only bit 7 enables the extra code. The loader, menu, TCP driver and existing 40-column display remain available when this code is gone.
+A fresh load relocates the fonts and optional renderer into VIC bank 2. The native Ultimate program loads only the mixed-case font and makes the other, at `$7C00`. `columns` in resident memory is zero for the standard terminal, `$80` for the wide terminal and `$40` after the workspace has been released. Only bit 7 enables the extra code. The loader, menu, TCP driver and existing 40-column display remain available when this code is gone.
 
 The screen and bitmap in banks 0 and 2 have identical relative offsets. A picture uses bank 0 and the wide display uses bank 2. The CIA2 bank switch preserves the unrelated port bits. During wide drawing the processor can read RAM under BASIC by writing `$36` to `$01`. KERNAL and I/O remain visible. In split mode the first raster handler selects the upper bitmap in bank 0, and the second switches to high-resolution bank 2 for the lower rows. The status of the connection and the TCP transport are independent of this switch.
 
@@ -85,7 +85,7 @@ Both column modes use the same vertical scroll in the bitmap and text areas. The
 
 The scroller moves pixels, text and colors in eleven parallel 40-byte strips. It picks a safe row order for the direction and moves each retained row once even for a multi-line command. Window boundaries are inclusive on the wire and exclusive at the bottom internally. A distance at least as large as the window clears just that window. The matrix shortcut is checked during scrolling and long redraws.
 
-For a validated memory block overlapping bank 2, `reserveBlock` restores the standard screen before any payload write, then disables all calls to the optional code. The same lockout applies after exiting to BASIC. Reloading the complete PRG restores the fonts and executable code. An invalid or empty transfer never retires the module. Color RAM, bitmap transfers at `$2000`, disk buffers and audio queues remain independent of it.
+For a validated memory block overlapping bank 2, or the font before it, `reserveBlock` restores the standard screen before any payload write, then disables all calls to the optional code. The same lockout applies after exiting to BASIC. Reloading the complete PRG restores the fonts and executable code. An invalid or empty transfer never retires the module. Color RAM, bitmap transfers at `$2000`, disk buffers and audio queues remain independent of it.
 
 ## Identification and audio
 
@@ -102,9 +102,15 @@ The C64 identifier lets RetroBBS select PET64. The terminal accepts the speech o
 
 **PCM playback (`$83`).** Each incoming byte yields two samples, low nibble first. Eight pages of RAM form a ring buffer. The CIA1 timer A interrupt consumes one sample every 89 cycles on PAL and every 93 cycles on NTSC. Playback starts after three full pages, or sooner if the end marker arrives. A slow or stalled network can still cause audible gaps.
 
-**Mahoney playback (`$87`, `$88`).** The C64 player writes the encoded levels to the physical SID. The web terminal supports both profiles. It requests PAL 8580 data, converts register bytes to the midpoints of their input amplitude intervals and schedules mono buffers in Web Audio. It paces acknowledgements against queued playback and consumes outstanding records on cancellation. At the high-rate UCI profile, 45/46 CPU cycles per sample are insufficient for the legacy IRQ plus the regular receive loop. For stable UCI Data Last replies, the bulk reader temporarily takes over the sample cursor, polls CIA1 timer A, plays a sample and transfers two FIFO bytes. It returns control to the timer IRQ for UCI command management and waits, tracks only complete initialized pages, and leaves the binary-to-text transition unchanged. Small repeated reads can starve the queue; the ordinary restart logic resumes when pages are available. See the [stream format](turbo56k.md#omegaterm-mahoney-extension).
+**Mahoney playback at 16 kHz (`$87`).** The CIA1 timer A interrupt writes one setting to the volume register of the SID every 62 cycles on PAL and 64 on NTSC, while the ordinary receive code fills the queue.
 
-**Stopping C64 audio.** The player scans X and Space independently. For a Mahoney stop during playback it first disables CIA1 timer A, silences the SID and clears the running and ready flags with interrupts masked. This prevents a pending high-rate record from waiting for a stopped timer. The client sends one cancellation byte, drains outstanding records through the final marker, acknowledges completion and continues parsing the same connection.
+**Mahoney playback at 31 kHz (`$89`).** An interrupt cannot do this: with 32 cycles per sample there is no time left, and it comes late whenever the receive code is in the middle of an instruction. `source/sid_hifi.asm` has no interrupt. Every path through it writes `$D418` once every 32 cycles, including the socket reads, the answers and the keyboard. Playing a sample takes 22 cycles, so each of them leaves 10 to do something else. The copy loop takes two bytes from the FIFO for each sample, which is why the two halves of a record arrive interleaved. Copying needs half of the time, and the rest is for the Ultimate to get the data ready. The queue has twelve pages and starts to play with five records in it. The sound waits only when the queue is empty, when the network splits a pair of bytes, or when an older firmware has not released the last command yet.
+
+The player takes the place of the second 80-column font. `wideFont` makes that font again at `$7C00` from the first one, each time the 80 columns start. A program from the BBS that overwrites either of them retires the player too, and the terminal answers `$89` with a zero.
+
+**The web terminal** has all three commands. For `$87` and `$88` it asks for PAL and 8580, and converts the settings to the midpoints of their input intervals. For `$89` it asks for plain samples. It converts the stream to the rate of the sound card without a break between the records, paces its answers by the sound waiting in Web Audio and consumes the outstanding records on cancellation. See the [stream format](turbo56k.md#omegaterm-mahoney-extension).
+
+**Stopping C64 audio.** X and Space are read from the keyboard matrix. A Mahoney stop first silences the player: `$87` disables CIA1 timer A, `$89` turns its writes to the SID into reads. The client then sends one cancellation byte, drains outstanding records through the final marker, acknowledges completion and continues parsing the same connection.
 
 **SID playback (`$84`).** The player updates the SID at raster line 100 once per video frame. The low raster byte takes that value only once per frame on both PAL and NTSC. The first synchronization reply is sent at frame 50, then every 100 frames. Command `$85` supplies 25 register indices.
 
@@ -121,17 +127,19 @@ The C64 identifier lets RetroBBS select PET64. The terminal accepts the speech o
 | `$2000–$3FFF` | Bitmap |
 | `$4000–$4CFF` | Flood-fill workspace, 3328 bytes |
 | `$4D00–$74FF` | 160 directory records |
-| `$7500–$7FFF` | Offline directory, search and file reader |
+| `$7500–$7BFF` | Offline directory, search and file reader |
+| `$7C00–$7FFF` | Wide uppercase and graphics font, made by `wideFont` |
 | `$8000–$83FF` | Wide mixed-case font |
 | `$8400–$87E7` | Wide screen attributes, one byte per adjacent pair |
 | `$8800–$8FCF` | Wide character codes, 80 per row |
-| `$9000–$93FF` | Wide uppercase and graphics font |
+| `$9000–$93FF` | Mahoney 31 kHz player |
 | `$9400–$9FFF` | Optional renderer and display command handlers |
 | `$A000–$BF3F` | Wide bitmap under BASIC ROM |
 | `$C000–$CFFF` | Entry point at SYS 49152, session management, parser, transport and text |
 | RAM under `$D000–$DFFF` | Overlay images and last address |
 | `$E000–$F2FF` | Audio, graphics, block transfers and support routines |
-| `$F300–$FBFF` | Mahoney queue (includes text lookup page, rebuilt after audio) |
+| `$F300–$FEFF` | Mahoney 31 kHz queue (includes the receive buffer and the text lookup page, rebuilt after audio) |
+| `$F300–$FBFF` | Mahoney 16 kHz queue |
 | `$F400–$FBFF` | PCM queue or temporary backup of low RAM while the menu or disk overlay is active |
 | `$FC00–$FF7B` | Receive buffer |
 | `$FF80–$FFF9` | Resident picture command guard |
@@ -146,6 +154,8 @@ The C64 identifier lets RetroBBS select PET64. The terminal accepts the speech o
 `tests/test_wide.py` checks mode selection and redial, edge wrapping, cursor visibility, character sets, editing, windows, bidirectional scrolling, a one-row window, mixed graphics and text, disk and audio return, memory reuse and local escape. It reconstructs the expected bitmap from the character codes and tests all 8,000 bytes. The TCP tests drive the width diagnostic in both modes and verify a 16,000-byte picture transfer while wide text remains on screen.
 
 `tests/test_directory.py` checks the PRG and SEQ files independently against the standalone build and CSV. It feeds every populated record to the 6510 address parser and checks paging, search, temporary edits, file access and safe reuse of directory memory. The test bus rejects accesses to common SwiftLink addresses. It models only the hardware behavior the suite uses. It omits electrical bus behavior, exact VIC-II bus contention and the cartridge's actual firmware. Raster splits, PAL/NTSC timing, disk I/O, audio and live RetroBBS interaction still need physical testing. The original intermittent disconnect on Ultimate II+ firmware 3.15 (125) has no confirmed hardware diagnosis.
+
+`tests/test_sid_hifi.py` plays 31 kHz streams through the assembled player and measures every interval between two writes to the SID. It covers partial and odd replies, slow and older firmware, a stalled network, the stop keys at every stage, a closed connection and the refusal. Real firmware and the sound itself still need listening.
 
 `tests/test_muc.py` uses synthetic, fragmented images to check both fields, the keyboard, return to the terminal, interrupted reception and subsequent F7 reload. It skips VIC-II raster timing. The PAL viewer has also been checked separately in VICE x64sc with the REU disabled. Physical hardware and live Ultimate firmware remain unverified.
 

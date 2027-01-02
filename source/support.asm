@@ -135,7 +135,7 @@ reserveBlock
     bcc +
     ldx #1
     stx directoryReleased
-    cmp #$80
+    cmp #>wideFirst
     bcc +
 releaseWide
     bit columns

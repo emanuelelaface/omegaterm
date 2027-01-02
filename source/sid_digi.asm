@@ -1,28 +1,17 @@
-; OmegaTerm $87 (legacy) / $88 (high profile). A record comprises 768 register
-; values. Only the last byte can signal EOF ($ff), replaced by its neighbour.
-; $f300-$fbff is available with the display off. No external sample RAM.
+; OmegaTerm $87, Mahoney audio clocked by an interrupt. A record comprises 768
+; register values. Only the last byte can signal EOF ($ff), replaced by its
+; neighbour. $f300-$fbff is available with the display off. sid_hifi.asm has
+; the better one, $89.
 digiBase = $f300
 !if digiBase+9*256 != rxBase { !error "Wrong SID queue geometry" }
 digiSave = $63
 digiPage = $64
 digiCancel = $65
 digiEOF = $66
-digiPeriods !byte 93,89,64,62,46,45  ; NTSC/PAL 11, 16, 22 kHz profiles
+digiPeriods !byte 93,89,64,62       ; NTSC/PAL 11 and 16 kHz profiles
 
-playDigi
-    jsr audioKeys
-    jsr GetParam
-    and #3
-    cmp #3
-    bcc +
-    lda #1
-+
-    asl
-    ldx $02a6
-    beq +
-    ora #1
-+   tax
-    lda digiPeriods,x
+; Send A, with b7 set for a 6581, and get the SID ready.
+digiAnswer
     sta digiPeriod
     ; Read oscillator 3 off a badline with sprites disabled. As in the
     ; supplied player, bit 0 is normally set on a 6581. Manual override
@@ -42,12 +31,8 @@ playDigi
     lda digiPeriod
     bcc +
     ora #$80
-+   jsr SendByte                ; b7 SID hint, lower bits are CIA period
++   jsr SendByte
     jsr pcmStop              ; also clears the queue and returns A=0
-    sta $dc05
-    sta digiCancel
-    sta digiEOF
-    sta digiRead+1
     ldx #23
 -   sta $d400,x
     dex
@@ -68,6 +53,26 @@ playDigi
     sta $d404
     sta $d40b
     sta $d412
+    rts
+
+playDigi
+    jsr audioKeys
+    jsr GetParam
+    cmp #1
+    lda #0
+    rol
+    asl
+    ldx $02a6
+    beq +
+    ora #1
++   tax
+    lda digiPeriods,x
+    jsr digiAnswer
+    lda #0
+    sta $dc05
+    sta digiCancel
+    sta digiEOF
+    sta digiRead+1
     lda #>digiBase
     sta digiPage
     sta digiRead+2
@@ -189,13 +194,3 @@ digiReturn
     lda digiSave
     rti
 digiEndCode
-
-pollWrap
-    inc pollRead+2
-    lda pollRead+2
-    cmp #>rxBase
-    bne +
-    lda #>digiBase
-    sta pollRead+2
-+   dec pcmReady
-    jmp pollWait

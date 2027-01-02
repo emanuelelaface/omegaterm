@@ -44,8 +44,9 @@ $FF $91 $00 $06 $FE
 | `$84` | `132` | Starts chiptune streaming until receiving a data block with size `0`, or interrupted by the user
 | `$85` | `133` | `New v0.6`<br><br>Sets the stream and write order of the registers for SID streaming<br>**Parameters**<br> - Stream : 25 bytes
 | `$86` | `134` | `New v0.7`<br><br>Starts a file transfer (to be saved on a storage device client side)
-| `$87` | `135` | OmegaTerm Mahoney legacy stream, one mode byte |
-| `$88` | `136` | OmegaTerm Mahoney high-rate capability and stream, one mode byte |
+| `$87` | `135` | OmegaTerm Mahoney stream at 16 kHz, one mode byte |
+| `$88` | `136` | OmegaTerm Mahoney stream at 22 kHz, one mode byte. Replaced by `$89` on the C64 |
+| `$89` | `137` | OmegaTerm 8-bit stream at 31 or 32 kHz, one reserved byte |
 
 <br>
 
@@ -61,24 +62,48 @@ $FF $91 $00 $06 $FE
 
 ### OmegaTerm serial clients
 
-The [serial programs](serial.md) return `01 0A` (SwiftLink) or `01 0B` (Turbo232 and User Port) for `A4 02`. All three return `02 00 09` for `A4 06`, indicating four-bit mono PCM clocked by the link. They return `80` for both `A3 87` and `A3 88`. Use `83` for PCM and `84` for SID register frames.
+The [serial programs](serial.md) return `01 0A` (SwiftLink) or `01 0B` (Turbo232 and User Port) for `A4 02`. All three return `02 00 09` for `A4 06`, indicating four-bit mono PCM clocked by the link. They return `80` for `A3 87`, `A3 88` and `A3 89`. Use `83` for PCM and `84` for SID register frames.
 
 ### OmegaTerm Mahoney extension
 
-A compatible server queries `FF A3 87 FE` at login. A reply of `01` means the terminal accepts command `87` with one parameter. The terminal ID alone does not establish support. Query `FF A3 88 FE` separately: only `01` permits high-rate mode. The web terminal and the SID04 native UCI client advertise `$88`. Older versions can still negotiate `$87`. Keep the `A4 06` audio descriptor for standard 4-bit PCM (`83`).
+The terminal ID does not tell which of these commands a terminal has. Query each of them at login with `FF A3 xx FE`: a reply of `01` means that it is there. Keep the `A4 06` audio descriptor for standard 4-bit PCM (`83`).
+
+| Command | Rate | C64 with Ultimate | Web terminal |
+|---|---|---|---|
+| `$89` | 31 or 32 kHz | from the SID05 version | from the SID05 version |
+| `$88` | 22 kHz | only the SID04 version | yes |
+| `$87` | 16 kHz | yes | yes |
+
+The samples for a C64 are settings of the SID volume register, from the transfer curves of the 6581 and 8580 in `common/omega_sid.py` of RetroBBS. The server resamples to the exact clock of the terminal. In all of them the stream ends with the last record, `FE` can follow it immediately, and the terminal sends `00` when it has finished.
+
+#### `$89`
 
 | Direction | Bytes in hex | Meaning |
 |---|---|---|
-| Server to terminal | `FF 87 01` | Start legacy 16 kHz playback. Mode 00 selects ~11 kHz. |
-| Server to terminal | `FF 88 02` | Start high-rate playback only if A3 88 returned 01. |
-| Terminal to server | `2D` or `3E` from the web terminal | Low seven bits give the clock period. Bit 7 is clear for 8580 and set for 6581. Legacy PAL uses 62 cycles, legacy NTSC uses 64. High-rate PAL uses 45 (2D), NTSC 46 (2E). |
+| Server to terminal | `FF 89 00` | Start. The parameter is reserved. |
+| Terminal to server | `60` | The C64 is PAL and has an 8580. Add `01` for NTSC, `80` for a 6581. The rate is the CPU clock divided by 32: 30,789 Hz or 31,960 Hz. |
+| | `62` | Web terminal. Unsigned linear samples, 32,000 Hz. |
+| | `00` | Not now: a program from the BBS has taken the memory of the player, or the CPU does not run at 1 MHz. Send `FE` and use `$87`. |
+| Server to terminal | 512 bytes per record | Byte 2n is sample n and byte 2n+1 is sample 256+n, for n from 0 to 255. |
+| Terminal to server | `77` to `FE` | Four records have been used: send four more. The value is `77` plus the number of half records ready to be played. `77` itself means that nothing is playing, as at the start or after the data came late. |
+| Terminal to server | `FF` | X or Space. Send a last record now, after those already on their way. |
+| Terminal to server | `00` | Finished. |
+
+At most 24 records may be waiting for an answer. The last byte of the last record is `F0` or more. Use `F0`, a volume of zero for a C64. In all the others it must be lower. The silence is `00` for the 6581, `37` for the 8580 and `80` for the web terminal.
+
+#### `$87` and `$88`
+
+| Direction | Bytes in hex | Meaning |
+|---|---|---|
+| Server to terminal | `FF 87 01` | Start at 16 kHz. Mode `00` selects about 11 kHz. |
+| Server to terminal | `FF 88 02` | Start at 22 kHz. |
+| Terminal to server | one byte | The low seven bits give the clock period. Bit 7 is set for a 6581. `$87` uses 62 cycles on PAL and 64 on NTSC, or 89 and 93 in mode `00`. `$88` uses 45 and 46. The web terminal asks for PAL and 8580. |
 | Server to terminal | 768 bytes per record | Encoded SID register values. Only `FF` at offset 767 marks the final record. |
 | Terminal to server | `01` | One credit per complete non-final record while playing. |
-| Terminal to server | `FF` | On C64, X or Space requests cancellation. Finish any records already in transit and send the final record. |
+| Terminal to server | `FF` | X or Space. Finish any records already in transit and send the final record. |
 | Terminal to server | `00` | Final playback or cancellation complete. |
-| Server to terminal | `FE` | Leave command mode. This byte can follow the final record immediately. |
 
-The web terminal requests the PAL 8580 profile. The high rate is round(985248 / 45) = 21,894 Hz. The legacy fast rate is round(985248 / 62) = 15,891 Hz. A mode byte of `00` selects 89 cycles on the web terminal (11,070 Hz). A partial final record uses the chip's silence code for padding up to offset 766. The web decoder repeats sample 766 at the marker. Server SID03 limits the number of unacknowledged regular records to five. SID04 retains five for legacy clients and permits eight for high-rate UCI. SID04 resamples to the exact clock rate reported by the client: 21,894 or 22,233 Hz for the high profile. The same calibrated 6581/8580 transfer curves and record framing are used.
+At most five records may be waiting for an answer with `$87`, eight with `$88`. A partial final record is filled up with silence. The web decoder repeats sample 766 at the marker.
 
 ### OmegaTerm MUCSUFLI extension
 

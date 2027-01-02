@@ -38,7 +38,7 @@ Boot
     lda #$80
     sta _sub5+1
 +   +Move _FONT1_,wideMixed,_FONT1END_
-    +Move _WIDESTART_,wideUpper,_WIDEEND_
+    +Move _WIDESTART_,wideStart,_WIDEEND_
     +EnKernal a
     cli
     lda #0
@@ -112,6 +112,21 @@ moveEnd
 !src "petscii.asm"
 !src "irq.asm"
 !src "commands.asm"
+!if SERIAL = 0 {
+; What wideFont needs: four pixels for each code from 65 to 90, line by line.
+; 66, 71, 73 and 82 stand in for 94, 105, 122 and 126. They are moved there
+; first, then come from the other font, where they have another code.
+wMoves !byte 118,93,64,93,66,71,73,82,94,105,122,126
+wideSigns
+    !hex 000000a4000081000000400422
+    !hex 6000f054000081000020702426
+    !hex ff0ff0a4000081000f50726246
+    !hex f60f0054000081186677f7f246
+    !hex f6f0000410f04224f6ae2ff182
+    !hex 66f00f042f004242f654276186
+    !hex 26000f04400f24816622422002
+    !hex 00000004a00024810000400000
+}
 ENDOFCODE
 !if ENDOFCODE > $d000 { !error "C000 resident area overflow" }
 }
@@ -164,9 +179,16 @@ wideMixed
 _FONT1END_
 _WIDESTART_
 !pseudopc $9000 {
+wideStart
+!if SERIAL = 0 {
+; The sound player has the place of the other font. wideFont makes it again.
+wideUpper = $7c00
+!src "sid_hifi.asm"
+} else {
 wideUpper
 !src "font_upper.asm"
 !if * != $9400 { !error "Wrong upper-case font size" }
+}
 !src "wide.asm"
 wideEnd
 !if wideEnd > $a000 { !error "Wide code overlaps bitmap" }
@@ -179,6 +201,9 @@ _GUARD_
 !pseudopc $ff80 {
 !src "muc_guard.asm"
 !if rxBase+packetSize > muHeader { !error "RX overlaps the MUCSUFLI guard" }
+!if SERIAL = 0 {
+    !if hfTop*256 > muHeader { !error "The sound ring overlaps the MUCSUFLI guard" }
+}
 !if * > $fffa { !error "Guard overlaps vectors" }
 }
 _GUARDEND_
@@ -190,7 +215,7 @@ _DIRECTORY_
 directoryEnd
 }
 _DIREND_
-!if directoryEnd > $8000 { !error "Directory overlaps wide font" }
+!if directoryEnd > wideFirst { !error "Directory overlaps wide font" }
 !if directoryEnd-directoryCode > bookCapacity { !error "Directory exceeds picture backup" }
 ; Keep the original copyright and MIT grant with the standalone binary.
 !bin "LICENSE"

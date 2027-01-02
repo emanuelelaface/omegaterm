@@ -19,6 +19,7 @@ wFill     !byte 0
 
 ; Enter with KERNAL on and interrupts masked.
 wideInit
+!if SERIAL = 0 { jsr wideFont }
     lda #0
     sta $d011
     sta wLit
@@ -166,7 +167,15 @@ wUseFont
 ; Set all three pointers once per row. Used by the editor and scroller.
 wSelectRow
     stx wRow
+!if SERIAL = 0 {
+    txa                         ; the same as wBL, without its 25 bytes
+    lsr
+    ror
+    ror
+    and #$c0
+} else {
     lda wBL,x
+}
     sta wBits
     lda wBH,x
     sta wBits+1
@@ -179,7 +188,9 @@ wSelectRow
     lda wIH,x
     sta wInk+1
     rts
+!if SERIAL != 0 {
 wBL !for n,0,24 { !byte <(wBitmap+n*320) }
+}
 wBH !for n,0,24 { !byte >(wBitmap+n*320) }
 wCL !for n,0,24 { !byte <(wCodes+n*80) }
 wCH !for n,0,24 { !byte >(wCodes+n*80) }
@@ -869,4 +880,72 @@ wTwin
     iny
     iny
     jmp wPairs
+
+; Make the font with capitals and graphics. Most of it is in the other font,
+; the rest in wideSigns: the room of a second one is for sid_hifi.asm. Only a
+; picture or a long download overwrites this copy.
+wideFont
+    ldx #0
+    stx wBits
+    stx wChars
+    lda #>wideUpper
+    sta wBits+1
+    lda #>wideMixed
+    sta wChars+1
+wFontLine
+    ldy #127
+-   lda (wChars),y
+    sta (wBits),y
+    dey
+    bpl -
+    lda wChars
+    ora #64
+    sta wChars
+    ldy #26                     ; capitals
+-   lda (wChars),y
+    sta (wBits),y
+    dey
+    bne -
+    ldy #65
+-   lda wideSigns,x
+    lsr
+    lsr
+    lsr
+    lsr
+    jsr wSign
+    lda wideSigns,x
+    inx
+    jsr wSign
+    cpy #91
+    bne -
+    stx wInv
+    ldx #7
+-   ldy wMoves,x
+    lda (wBits),y
+    ldy wMoves+4,x
+    sta (wBits),y
+    dex
+    bpl -
+    ldx wInv
+    lda wBits
+    eor #128
+    sta wBits
+    sta wChars
+    bne wFontLine
+    inc wChars+1
+    inc wBits+1
+    bpl wFontLine
+    rts
+wSign
+    and #15
+    sta wMask
+    asl
+    asl
+    asl
+    asl
+    ora wMask
+    sta (wBits),y
+    iny
+    rts
+!if wideUpper+$400 != wideMixed { !error "wideFont ends on the sign of the page" }
 }

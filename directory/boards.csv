@@ -1,13 +1,7 @@
 group,name,address
 RetroBBS,Omega 64 BBS,omegabbs.scumm.it:6400
-RetroBBS,BBS DreanC64,bbsdreanc64.ddns.net:10000
 RetroBBS,LU4FBU BBS,lu4fbu.ddns.net:6400
-RetroBBS,LU8FJH BBS,lu8fjh-c64.ddns.net:6400
-RetroBBS,Lan64,lan64.ddns.net:6400
-RetroBBS,SolidState,bbs.solidstate.com.ar:6400
 RetroBBS,SotanoMsxBBS,sotanomsxbbs.org:6400
-RetroBBS,Temporal Vortex,bbs.gunstar.one:6400
-RetroBBS,Thierry's Lair,thierryslair.dynet.com:6400
 RetroBBS,Vaporatorius 64,jsanchez.ddns.net:6400
 C64,13th Floor,13th.hoyvision.com:6400
 C64,64 Vintage Remix BBS,64vintageremixbbs.dyndns.org:6400
@@ -17,13 +11,11 @@ C64,Altar of Wares,altarofwaresbbs.hopto.org:6464
 C64,Antidote,antidote.triad.se:64128
 C64,Arrakis,atl.ddns.net:6403
 C64,Atlantis / Surf Shop,ssbbs.ddns.net:6510
-C64,Bayou,jayctheriot.com:6401
 C64,Boar's Head Tavern,byob.hopto.org:64128
 C64,Borderline,borderlinebbs.dyndns.org:6400
 C64,C128 BBS,c128bbs.ddns.net:6301
 C64,C64U Club,c64u.club:6400
 C64,Cabin BBS,thecabinbbs.com:6400
-C64,Centronian BBS,bbs.centronian.ca:6400
 C64,Citadel 64,citadel64.thejlab.com:6400
 C64,Comm Adore BBS,adorebbs.ddns.com:6400
 C64,Commodore 64 BBS,commodore64bbs.com:6464
@@ -89,6 +81,7 @@ Other,The Old Net,theoldnet.com:6400
 Other,Taco Pronto 2064,tacopronto.bbs.io:2064
 Other,Taco Pronto 2128,tacopronto.bbs.io:2128
 Other,Word BBS,wordbbs.hopto.org:64128
+Other,Renata BBS,bbs.renatabbs.com:6810
 Amiga,Reign of Fire I,call.rofbbs.com:6800
 Amiga,Absinthe,absinthebbs.net:1940
 Amiga,CIA Amiga,ciaamiga.org:6400
@@ -115,3 +108,10 @@ Issues,Commodore4Ever,c4everbbs.ddnsgeek.com:20098
 Issues,Retrocent,cib.dyndns.org:6465
 Issues,Satellite4,satellite4.dynu.net:6400
 Issues,Tardis BBS,bbs1.tardisbbs.com:6411
+Issues,BBS DreanC64,bbsdreanc64.ddns.net:10000
+Issues,LU8FJH BBS,lu8fjh-c64.ddns.net:6400
+Issues,Lan64,lan64.ddns.net:6400
+Issues,SolidState,bbs.solidstate.com.ar:6400
+Issues,Temporal Vortex,bbs.gunstar.one:6400
+Issues,Thierry's Lair,thierryslair.dynet.com:6400
+C64,Centronian BBS,bbs.centronian.ca:6400

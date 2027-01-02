@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Terminal,id} from '../ui/protocol.mjs'
 import {Player} from '../ui/audio.mjs'
-import {decodeMahoney, RECORD_SIZE} from '../ui/mahoney.mjs'
+import {decodeMahoney, RECORD_SIZE, decodeFast, FAST, Resampler} from '../ui/mahoney.mjs'
 
 const cmd=(...args)=>[0xff,...args,0xfe]
 const fast=[0xff,0x87,1]
@@ -15,7 +15,7 @@ eof[767]=0xff
 function client(cols=40) {
   const tx=[], audio={
     ahead:0, records:[], stops:0, ends:0,
-    begin(){}, mahoney(pcm,hz){ this.records.push({pcm,hz}) },
+    begin(){}, stream(pcm,hz){ this.records.push({pcm,hz}) },
     stop(){ this.stops++; this.ahead=0 }, end(){ this.ends++ }
   }
   const term=new Terminal(cols,{send:bytes=>tx.push(...bytes),audio})
@@ -114,7 +114,7 @@ test('Space during final playback releases the pending suffix without a late FF'
 })
 test('unavailable audio output still paces live TCP data',()=>{
   const player=new Player()
-  for(let i=0;i<5;i++) player.mahoney(decodeMahoney(block),15891)
+  for(let i=0;i<5;i++) player.stream(decodeMahoney(block),15891)
   assert.ok(player.ahead>0.15 && player.ahead<0.25)
   player.stop()
   assert.ok(player.ahead<=0)
@@ -148,4 +148,79 @@ test('SID04 output schedules 768 samples at 21894 Hz and waits for playback befo
   assert.deepEqual(tx,[45,1,0])
   feed([254])
   assert.equal(term.state,'text')
+})
+
+// $89: 512 samples, one byte of each half in turn
+const samples=Uint8Array.from({length:512},(_,i)=>(i*7+3)%240)
+const interleave=s=>Uint8Array.from({length:512},(_,i)=>s[(i>>1)+(i&1)*256])
+const fastBlock=interleave(samples)
+const fastEnd=fastBlock.slice()
+fastEnd[511]=0xf0
+test('the records of $89 come back in order, at 8 bits',()=>{
+  const pcm=decodeFast(fastBlock)
+  assert.deepEqual([...pcm],[...samples].map(v=>(v-128)/128))
+  const last=decodeFast(fastEnd)
+  assert.equal(last[510],pcm[510])
+  assert.equal(last[511],last[510])
+})
+test('$89 pays every fourth record, tells when the sound stops and waits for its end',()=>{
+  for (const step of [1,511,512,1460,65536]) {
+    const {term,feed,tx,audio}=client(80)
+    audio.gaps=7
+    feed([...cmd(0xa3,0x89),0xff,0x89,0],step)
+    assert.deepEqual(tx,[1,0x62])
+    audio.gaps=8                          // the start
+    feed(Array(4).fill([...fastBlock]).flat(),step)
+    feed(Array(7).fill([...fastBlock]).flat(),step)
+    assert.deepEqual(tx,[1,0x62,119,129])
+    audio.gaps=9                          // the network was late
+    feed(fastBlock,step)
+    audio.ahead=0.3
+    feed([...fastBlock,...fastEnd],step)
+    assert.deepEqual(tx,[1,0x62,119,129,119])
+    assert.equal(term.state,'drain')
+    audio.ahead=0
+    term.pollAudio()
+    feed([254,...cmd(0xa3,0x82)],step)
+    assert.deepEqual(tx,[1,0x62,119,129,119,0,2])
+    assert.equal(audio.records.length,14)
+    assert.ok(audio.records.every(r=>r.hz===32000 && r.pcm.length===512))
+    assert.equal(term.state,'text')
+  }
+})
+test('$89 waits when it has half a second ready, and stops at once',()=>{
+  const {term,feed,tx,audio}=client()
+  feed([0xff,0x89,0])
+  audio.ahead=0.6
+  assert.equal(term.consume(fastBlock),0)
+  audio.ahead=0.4
+  feed([...fastBlock,...fastBlock.slice(0,100)])
+  term.stopAudio()
+  term.stopAudio()
+  feed([...fastBlock.slice(100),...Array(22).fill([...fastBlock]).flat(),...fastEnd,254,...cmd(0xa3,0x82)],777)
+  assert.deepEqual(tx,[0x62,255,0,2])
+  assert.equal(audio.records.length,1)
+  assert.equal(audio.stops,1)
+  assert.equal(term.state,'text')
+})
+test('the rate of the sound card: same tone, same level, no mark between records',()=>{
+  for (const [from,to] of [[32000,48000],[32000,44100],[15891,48000],[21894,44100]]) {
+    for (const hz of [0,440,5000]) {
+      const tone=Float32Array.from({length:20*512},(_,i)=>hz ? Math.sin(2*Math.PI*hz*i/from) : 1)
+      const pieces=size=>{
+        const r=new Resampler(from,to), out=[]
+        for (let i=0;i<tone.length;i+=size) out.push(...r.push(tone.subarray(i,i+size)))
+        return out
+      }
+      const out=pieces(512), other=pieces(77)
+      assert.ok(Math.abs(out.length-other.length)<2)
+      assert.ok(other.every((v,i)=>i>=out.length || Math.abs(v-out[i])<1e-6))
+      assert.ok(Math.abs(out.length-tone.length*to/from)<20*to/from)
+      for (let i=200;i<out.length-200;i++) {
+        // the first output is 15 samples ahead of the first input, 16 zeroes before it
+        const ideal=hz ? Math.sin(2*Math.PI*hz*(i*from/to-1)/from) : 1
+        assert.ok(Math.abs(out[i]-ideal)<0.002,`${from} ${to} ${hz} ${i} ${out[i]} ${ideal}`)
+      }
+    }
+  }
 })

@@ -423,22 +423,6 @@ readChecked
     ; per full reply. X steps by four, avoiding a pointer increment per byte.
     ; Always leave 1..4 bytes for the checked tail, including on an exact
     ; page boundary. Short replies bypass setup entirely.
-    ; High profile: stable replies can be copied while polling CIA1.
-    lda netPtr+1
-    cmp #$f3
-    bcc normalRead
-    cmp #$fc
-    bcs normalRead
-    lda digiPeriod
-    cmp #47
-    bcs normalRead
-    lda pcmRunning
-    beq normalRead
-    lda pcmReady
-    cmp #3
-    bcc normalRead
-    jmp digiFastCopy
-normalRead
     ldy #0
     lda got+1
     bne burst
@@ -633,68 +617,3 @@ nextPart
 splitExtra
     lda #'6'
     jmp netMalformed
-
-; During stable Data Last reads, move two bytes per timer tick. The IRQ
-; uses a self-modifying cursor; Y owns that cursor only inside this loop.
-digiFastCopy
-    sei
-    ldy digiRead+1
-    lda digiRead+2
-    sta pollRead+2
-    lda netPtr
-    sta pollStore1+1
-    sta pollStore2+1
-    lda got+1
-    sta groupsHi
-pollPage
-    lda netPtr+1
-    sta pollStore1+2
-    sta pollStore2+2
-    ldx #0
-    lda groupsHi
-    bne +
-    lda got
-    and #$fe
-    beq pollFinish
-    bne ++
-+   lda #0
-++  sta pollLimit+1
-    jsr needHeader             ; validate FIFO before starting each page
-pollWait
-    bit $dc0d
-    bpl pollWait
-pollRead
-    lda digiBase,y
-    sta $d418
-    iny
-    beq pollWrapJump
-    lda uciData
-pollStore1
-    sta $ff00,x
-    inx
-    lda uciData
-pollStore2
-    sta $ff00,x
-    inx
-pollLimit
-    cpx #0
-    bne pollWait
-    lda groupsHi
-    beq pollFinish
-    inc netPtr+1
-    dec groupsHi
-    jmp pollPage
-pollFinish
-    sty digiRead+1
-    lda pollRead+2
-    sta digiRead+2
-    cli
-    lda got
-    lsr
-    bcc +
-    txa
-    tay
-    jmp rxTail
-+   jmp rxDone
-pollWrapJump
-    jmp pollWrap

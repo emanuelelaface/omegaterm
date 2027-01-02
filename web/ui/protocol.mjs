@@ -1,12 +1,12 @@
 import {Screen, word} from './screen.mjs'
-import {RECORD_SIZE,decodeMahoney} from './mahoney.mjs'
+import {RECORD_SIZE,decodeMahoney,FAST,decodeFast,isLast} from './mahoney.mjs'
 import {SIZE as MUC_SIZE, renderMuc} from './mucsufli.mjs'
 
 // Parameter counts double as the $A3 feature table. Unassigned commands
 // are unsupported. $A1 consumes legacy speech text until screen selection.
 const parameters = new Map()
 for (const [first, row] of [
-  [0x80,[2,1,2,0,0,25,0,1,1]], [0x90,[3,2,3,4]], [0x98,[0,2,5,9,10,9,5]],
+  [0x80,[2,1,2,0,0,25,0,1,1,1]], [0x90,[3,2,3,4]], [0x98,[0,2,5,9,10,9,5]],
   [0xa0,[0,0,0,1,1]], [0xb0,[2,2,1,2,0,2,1,1]]
 ]) row.forEach((v,i)=>parameters.set(first+i,v))
 
@@ -122,6 +122,15 @@ export class Terminal {
         this.read(RECORD_SIZE,data=>this.mahoneyRecord(data))
         break
       }
+      case 0x89:
+        this.stream='pcm8'
+        this.cancel=false
+        this.records=0
+        this.gaps=this.io.audio?.gaps
+        this.io.audio?.begin(this.stream)
+        this.answer(FAST.answer)
+        this.read(FAST.record,data=>this.fastRecord(data))
+        break
       // Private OmegaTerm experiment. $93 version, view, size lo/hi, data.
       // Consume even unsupported packets by their declared length.
       case 0x93:
@@ -161,11 +170,11 @@ export class Terminal {
   }
   get audioBlocked() {
     if (!this.stream || this.cancel) return false
-    const limit=this.state==='drain' ? 0 : this.stream==='mahoney' ? 0.16 : 1.3
+    const limit=this.state==='drain' ? 0 : ({mahoney:0.16,pcm8:0.5})[this.stream] ?? 1.3
     return (this.io.audio?.ahead ?? 0)>limit
   }
   mahoneyRecord(data) {
-    if (!this.cancel) this.io.audio?.mahoney(decodeMahoney(data),this.mahoneyRate)
+    if (!this.cancel) this.io.audio?.stream(decodeMahoney(data),this.mahoneyRate)
     if (data[RECORD_SIZE-1]===255) {
       this.state='drain'
       this.pollAudio()
@@ -175,6 +184,23 @@ export class Terminal {
       if (!this.cancel) this.answer(1)
       this.read(RECORD_SIZE,next=>this.mahoneyRecord(next))
     }
+  }
+  // Four records for each answer, which also says how the sound is going:
+  // the server lowers the rate if it stops too often.
+  fastRecord(data) {
+    const audio=this.io.audio
+    if (!this.cancel) audio?.stream(decodeFast(data),FAST.rate)
+    if (isLast(data)) {
+      this.state='drain'
+      this.pollAudio()
+      return
+    }
+    if (++this.records%FAST.credit===0 && !this.cancel) {
+      const gaps=audio?.gaps
+      this.answer(FAST.empty+(gaps===this.gaps ? 10 : 0))
+      this.gaps=gaps
+    }
+    this.read(FAST.record,next=>this.fastRecord(next))
   }
   pollAudio() {
     if (this.state!=='drain' || this.audioBlocked) return

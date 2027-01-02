@@ -80,6 +80,8 @@ slotSize = 36
 !if rxBase+packetSize > $fffa { !error "RX overlaps interrupt vectors" }
 !if pcmRing+$800 > rxBase { !error "PCM overlaps RX" }
 
+; First byte of the 80-column display. A longer download retires it.
+!if SERIAL = 0 { wideFirst = $7c00 } else { wideFirst = $8000 }
 !if SERIAL = 0 {
     digiPeriod = $67
     ; Shared with the drawing workspace, never live during graphics.

@@ -25,11 +25,13 @@ Start a SID from HVSC as usual. **SID · reSIDfp 8580** indicates that the page 
 
 Each track starts with the master volume at 15, matching the C64 terminal. This covers tracks whose initial volume is missing from the stream. All later volume writes are honored, including fades and silence. The BBS supplies register changes at 50 frames/s. Exact timing within a frame and other missing initialization writes cannot be recovered from this stream.
 
-## Mahoney audio
+## Radio and podcasts
 
-The server checks audio support at login. In **Radio** or **Podcast**, select a stream and press **Play**. With SID04 the status line shows **Mahoney 22 kHz** during playback. A SID03 server or one configured with `OMEGA_SID_MAX_HZ=16000` selects **Mahoney 16 kHz**. Press **Space** to stop or **Ctrl+M** to toggle sound. Both 40 and 80 columns work.
+The server checks audio support at login. Select a stream in **Radio** or **Podcast** and press **Play**. Press **Space** to stop or **Ctrl+M** to toggle sound. Both 40 and 80 columns work. The BBS selects the format, which the status line shows during playback:
 
-The web terminal requests PAL 8580 data at 21,894 samples/s (SID04) or 15,891 samples/s (SID03) and converts the SID volume codes to mono audio in software. The analogue sound of a physical SID can differ. Standard Turbo56K PCM still plays as **PCM 4-bit 11 kHz** on boards using the original command. The BBS selects the format of the stream.
+- **PCM 8-bit 32 kHz** from a RetroBBS with the SID05 update.
+- **Mahoney 22 kHz** or **Mahoney 16 kHz** from older versions. These are settings for the volume register of a C64, for PAL and 8580, and the terminal converts them to mono audio in software. The analogue sound of a physical SID can differ.
+- **PCM 4-bit 11 kHz** on boards using the original Turbo56K command.
 
 ## MUCSUFLI pictures
 

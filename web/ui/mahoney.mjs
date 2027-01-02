@@ -1,4 +1,5 @@
-// OmegaTerm $87/$88, the 8580 transfer curve shared by SID03 and SID04.
+// Streamed audio of OmegaTerm: $87, $88 and $89.
+// $87 and $88 carry SID settings for the 8580 transfer curve of RetroBBS.
 // The SID register is nonlinear. Each entry is the midpoint of the
 // input interval for that code, relative to unsigned PCM silence (128).
 // Omitted codes decode to silence. No chip ROM or cartridge is needed.
@@ -27,4 +28,58 @@ export function decodeMahoney(record) {
   // Only the very last byte is reserved. The C64 repeats its neighbour.
   if (record[RECORD_SIZE-1]===255) pcm[RECORD_SIZE-1]=pcm[RECORD_SIZE-2]
   return pcm
+}
+
+// $89. The C64 gets SID settings here too, but this terminal asks for plain
+// 8-bit samples: it has no need to go through the curve and back. Byte 2n is
+// sample n and byte 2n+1 is sample 256+n, the order that suits the C64.
+export const FAST={record:512, rate:32000, answer:0x62, credit:4, empty:119}
+export function decodeFast(record) {
+  const half=FAST.record/2, pcm=new Float32Array(FAST.record)
+  for (let i=0;i<half;i++) {
+    pcm[i]=(record[2*i]-128)/128
+    pcm[half+i]=(record[2*i+1]-128)/128
+  }
+  if (isLast(record)) pcm[FAST.record-1]=pcm[FAST.record-2]
+  return pcm
+}
+export const isLast=record=>record[FAST.record-1]>=0xf0
+
+// From the rate of the stream to the one of the sound card. A browser does it
+// for each buffer on its own, and leaves a mark at every border.
+const TAPS=32, PHASES=128
+export class Resampler {
+  constructor(from,to) {
+    this.from=from
+    this.step=from/to
+    const cut=Math.min(1,to/from)/2
+    // One row of weights for each position between two input samples
+    this.rows=Array.from({length:PHASES+1},(_,p)=>{
+      const row=Float32Array.from({length:TAPS},(_,k)=>{
+        const x=k+1-TAPS/2-p/PHASES
+        return (x ? Math.sin(2*Math.PI*cut*x)/(Math.PI*x) : 2*cut)*Math.cos(Math.PI*x/TAPS)**2
+      })
+      const sum=row.reduce((a,b)=>a+b)
+      return row.map(v=>v/sum)
+    })
+    this.input=new Float32Array(TAPS/2)
+    this.at=0
+  }
+  push(samples) {
+    const input=new Float32Array(this.input.length+samples.length)
+    input.set(this.input)
+    input.set(samples,this.input.length)
+    const out=[]
+    let at=this.at
+    for (;at+TAPS<=input.length;at+=this.step) {
+      const i=Math.floor(at), f=(at-i)*PHASES, p=Math.floor(f), b=f-p
+      const low=this.rows[p], high=this.rows[p+1]
+      let v=0
+      for (let k=0;k<TAPS;k++) v+=input[i+k]*(low[k]+(high[k]-low[k])*b)
+      out.push(v)
+    }
+    this.input=input.slice(Math.floor(at))
+    this.at=at-Math.floor(at)
+    return Float32Array.from(out)
+  }
 }

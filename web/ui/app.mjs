@@ -217,6 +217,7 @@ function draw(c) {
   let msg=''
   if (c.term.stream) {
     const format=c.term.stream==='mahoney' ? 'Mahoney '+Math.round(c.term.mahoneyRate/1000)+' kHz' :
+      c.term.stream==='pcm8' ? 'PCM 8-bit 32 kHz' :
       c.term.stream==='pcm' ? 'PCM 4-bit 11 kHz' : 'SID · reSIDfp 8580'
     msg=format+(c.term.cancel?' · Stopping':' · Space to stop')
   }

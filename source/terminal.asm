@@ -442,6 +442,17 @@ Cmd87
 !if SERIAL = 0 {
     jsr bulkStart
     jsr playDigi
+    jmp digiFinish
+Cmd89
+    jsr bulkStart
+    bit columns
+    bvs +                    ; a program has taken the memory of the player
+    jsr playHifi
+    jmp digiFinish
++   jsr GetParam
+    lda #0
+    jsr SendByte
+digiFinish
     jsr buildPetTable        ; release temporary use of $f300
     jmp soundEnd
 } else {

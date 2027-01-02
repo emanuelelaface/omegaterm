@@ -1,7 +1,8 @@
 """Integration tests for the actual R4 6510 program, from dialer to UCI."""
 import unittest
 import random
-from machine import Bus, LABEL, ROM, word, u16
+import re
+from machine import Bus, LABEL, ROM, ROOT, word, u16
 from test_uci import ID, block, diskblock
 
 DIM = b'\xff\xa4\x01\xfe'
@@ -10,6 +11,11 @@ WHO = b'\xff\xa2\xfe'
 TEXT = b'\xff\x90\0\x06\0\xfe'
 WIDE = bytes((2,80,25))
 NATIVE = bytes((2,40,25))
+# The font with capitals and graphics, as the serial programs carry it
+UPPER = bytes(int(v,16) for v in re.findall(r'\$(\w\w)',(ROOT/'source/font_upper.asm').read_text()))
+
+def upper(b):
+    return bytes(b.ram[LABEL['wideUpper']:LABEL['wideUpper']+1024])
 
 def at(x,y):
     return bytes([255,176,x,y])
@@ -37,7 +43,7 @@ def image(b,row=0,n=25):
 
 def rasterize(b):
     base = b.get('wCase')*256
-    assert base in (0x8000,0x9000)
+    assert base in (LABEL['wideMixed'],LABEL['wideUpper'])
     def glyph(c,y):
         return b.ram[base+(c&127)+128*y] ^ (255 if c>127 else 0)
     text = bytearray(codes(b,0,25))
@@ -219,8 +225,11 @@ class TestWide(unittest.TestCase):
 
     def test_wide_ram_reused(self):
         b=wide()
-        b.feed(block(0x7ff8,b'12345678')+DIM)
+        # The font with capitals is the first thing of the wide display
+        end=LABEL['wideFirst']
+        b.feed(block(end-8,b'12345678')+DIM)
         self.assertEqual(b.tx,WIDE)
+        b.feed(b'\x8e')
         self.assertWide(b)
         payload=bytes(range(256))*65
         b.feed(block(0x7f00,payload)+DIM+WHO+b'HELLO'+POS)
